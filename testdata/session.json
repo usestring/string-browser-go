@@ -1,0 +1,32 @@
+{
+  "id": "iad_3fj0ke6pz5yc8mv1d9qa2wnbt7",
+  "state": "active",
+  "keyId": 42,
+  "cdpUrl": "wss://iad.browser.usestring.ai/v1/s/iad_3fj0ke6pz5yc8mv1d9qa2wnbt7?v=1&kid=k1&aud=cdp&role=owner&gen=1&exp=1767225600&sig=c2lnbmF0dXJl",
+  "webDriverUrl": "https://iad.browser.usestring.ai/v1/s/iad_3fj0ke6pz5yc8mv1d9qa2wnbt7/webdriver/dG9rZW4",
+  "watchUrl": "https://browser.usestring.ai/v1/s/iad_3fj0ke6pz5yc8mv1d9qa2wnbt7/live#grant",
+  "watchUrlExpiresAt": "2026-12-05T17:00:00Z",
+  "preset": "scraper@2",
+  "diagnostics": {
+    "build": "b-2026-12-04",
+    "tier": "shared",
+    "persona": {"base": "windows-11", "hash": "a1b2c3"},
+    "deviceId": "dev-123"
+  },
+  "exit": {"type": "residential", "country": "US", "timezone": "America/New_York"},
+  "labels": {"task": "trial"},
+  "extensions": ["ext_abcdefghijklmnopqrstuvwxyz"],
+  "navigation": {"allow": ["example.com"], "deny": ["ads.example.com"]},
+  "createdAt": "2026-12-05T16:00:00Z",
+  "endedAt": null,
+  "expiresAt": "2026-12-05T17:00:00Z",
+  "recordedMs": 9000,
+  "timeout": "1h",
+  "idle": "off",
+  "keepAlive": true,
+  "takeover": true,
+  "proxy": {"type": "residential", "country": "US"},
+  "solve": "free",
+  "solveBudget": "35s",
+  "solveWidgets": "on_request"
+}

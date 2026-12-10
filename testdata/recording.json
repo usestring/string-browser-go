@@ -1,0 +1,12 @@
+{
+  "startedAt": "2026-12-05T16:00:00Z",
+  "durationMs": 300000,
+  "recordedMs": 240000,
+  "state": "live",
+  "tabs": [
+    {"targetId": "T1", "start": "2026-12-05T16:00:00Z", "end": "2026-12-05T16:05:00Z", "playlist": "https://browser.usestring.ai/rec/T1.m3u8?sig=x"},
+    {"targetId": "T2", "start": "2026-12-05T16:02:00Z", "end": null, "playlist": "https://browser.usestring.ai/rec/T2.m3u8?sig=x"}
+  ],
+  "manifest": "https://browser.usestring.ai/rec/manifest.json?sig=x",
+  "expiresAt": "2026-12-05T17:00:00Z"
+}

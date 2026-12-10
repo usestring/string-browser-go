@@ -1,0 +1,11 @@
+{
+  "id": "ext_abcdefghijklmnopqrstuvwxyz",
+  "name": "Example",
+  "version": "1.2.0",
+  "chromeId": "abcdefghijklmnopabcdefghijklmnop",
+  "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "size": 20480,
+  "permissions": ["storage"],
+  "hostPermissions": ["https://example.com/*"],
+  "createdAt": "2026-12-05T12:00:00Z"
+}

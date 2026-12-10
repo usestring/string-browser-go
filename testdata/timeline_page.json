@@ -1,0 +1,12 @@
+{
+  "state": "complete",
+  "dropped": 0,
+  "events": [
+    {"type": "created", "at": "2026-12-05T16:00:00Z"},
+    {"type": "navigated", "at": "2026-12-05T16:00:01Z", "targetId": "T1", "url": "https://example.com/"},
+    {"type": "navigation_blocked", "at": "2026-12-05T16:00:02Z", "targetId": "T1", "host": "ads.example.com", "port": 443, "deniedBy": "navigation", "reason": "denied", "rule": "ads.example.com", "count": 2},
+    {"type": "frame", "at": "2026-12-05T16:00:03Z", "frameUrl": "/v1/sessions/iad_3fj0ke6pz5yc8mv1d9qa2wnbt7/logs/frames/1", "width": 1280, "height": 720},
+    {"type": "ended", "at": "2026-12-05T16:01:00Z", "reason": "client_closed"}
+  ],
+  "nextCursor": null
+}

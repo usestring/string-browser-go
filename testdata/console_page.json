@@ -1,0 +1,9 @@
+{
+  "state": "live",
+  "dropped": 0,
+  "entries": [
+    {"n": 1, "at": "2026-12-05T16:00:02Z", "kind": "console", "level": "error", "text": "boom", "targetId": "T1", "url": "https://example.com/app.js", "line": 10, "column": 4},
+    {"n": 2, "at": "2026-12-05T16:00:03Z", "kind": "exception", "text": "TypeError: x is undefined", "targetId": "T1", "stack": [{"function": "f", "url": "https://example.com/app.js", "line": 3, "column": 1}], "truncated": false}
+  ],
+  "nextCursor": "c2"
+}

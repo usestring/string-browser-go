@@ -1,0 +1,10 @@
+{
+  "type": "https://browser.usestring.ai/docs/errors#error-concurrency_limit",
+  "title": "Too Many Requests",
+  "status": 429,
+  "code": "concurrency_limit",
+  "detail": "the account is at its 5 concurrent sessions",
+  "retryable": true,
+  "retryAfterMs": 1500,
+  "requestId": "req_123"
+}

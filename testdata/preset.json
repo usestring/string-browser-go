@@ -1,0 +1,12 @@
+{
+  "name": "scraper",
+  "version": 2,
+  "config": {
+    "proxy": {"type": "residential", "country": "DE"},
+    "timeout": "15m",
+    "idle": "2m",
+    "solve": "paid",
+    "labels": {"team": "data"}
+  },
+  "createdAt": "2026-12-05T12:00:00Z"
+}

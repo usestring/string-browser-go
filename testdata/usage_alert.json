@@ -1,0 +1,10 @@
+{
+  "id": "alr_abcdefghijklmnopqrstuvwxyz",
+  "name": "monthly browser budget",
+  "scope": {"labels": {"team": "data"}},
+  "period": "month",
+  "budget": 200,
+  "thresholds": [{"percent": 80}, {"amount": 250}],
+  "createdAt": "2026-12-05T12:00:00Z",
+  "updatedAt": "2026-12-05T12:00:00Z"
+}

@@ -1,0 +1,18 @@
+{
+  "state": "complete",
+  "total": 1,
+  "bytes": 512,
+  "dropped": 0,
+  "entries": [
+    {
+      "n": 1, "id": "R1", "hop": 0, "at": "2026-12-05T16:00:01Z", "frameId": "F1", "initiator": "parser",
+      "resourceType": "Document", "method": "GET", "url": "https://example.com/",
+      "requestHeaders": [{"name": "accept", "value": "text/html"}],
+      "status": 200, "statusText": "OK", "httpVersion": "h2", "protocol": "h2",
+      "responseHeaders": [{"name": "content-type", "value": "text/html"}],
+      "fromCache": false, "fromServiceWorker": false, "encodedBytes": 600, "decodedBytes": 1256,
+      "waitMs": 40.5, "receiveMs": 3.2, "canceled": false, "truncated": false
+    }
+  ],
+  "nextCursor": null
+}
