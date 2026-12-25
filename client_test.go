@@ -60,7 +60,7 @@ func TestRequestsCarryKeyAndUserAgent(t *testing.T) {
 func TestErrorFromProblem(t *testing.T) {
 	f, c := newFake(t)
 	f.handle("GET /v1/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
-		writeProblem(w, 404, `{"type":"https://browser.usestring.ai/docs/errors#error-not_found","title":"Not Found","status":404,"code":"not_found","detail":"no such session","retryable":false,"requestId":"req_9"}`)
+		writeProblem(w, 404, `{"type":"https://docs.usestring.ai/string-browser/errors#error-not_found","title":"Not Found","status":404,"code":"not_found","detail":"no such session","retryable":false,"requestId":"req_9"}`)
 	})
 	_, err := c.Sessions.Get(context.Background(), "iad_x")
 	if !errors.Is(err, ErrNotFound) {

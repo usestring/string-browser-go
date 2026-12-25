@@ -28,6 +28,15 @@ func ExampleUnwrap() {
 		switch ev := ev.(type) {
 		case *webhook.UsageThresholdReached:
 			log.Printf("alert %q: %.2f USD spent this %s", ev.Name, ev.Spent, ev.Period)
+		case *webhook.FileReady:
+			// Kept until ev.KeptUntil: read it with Sessions.Files.Download(ctx, ev.SessionID, ev.Path, nil).
+			log.Printf("session %s kept %s (%d bytes)", ev.SessionID, ev.SuggestedFilename, ev.Size)
+		case *webhook.FileNotKept:
+			log.Printf("session %s did not keep %s: %s", ev.SessionID, ev.SuggestedFilename, ev.Reason)
+		case *webhook.FileExported:
+			log.Printf("%s is in your bucket as %s", ev.SuggestedFilename, ev.Destination.Name)
+		case *webhook.FileExportFailed:
+			log.Printf("%s was not pushed to your bucket: %s", ev.SuggestedFilename, ev.Reason)
 		case *webhook.Unknown:
 			log.Printf("event %s is newer than this SDK", ev.Type)
 		}

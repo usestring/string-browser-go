@@ -1,5 +1,6 @@
 {
   "concurrentSessions": {"limit": 5, "used": 2},
   "createsPerMinute": {"limit": 60, "remaining": 58, "resetSeconds": 2},
-  "maxTimeout": "1h30m"
+  "maxTimeout": "1h30m",
+  "defaultTimeout": "1h"
 }

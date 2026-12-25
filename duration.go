@@ -101,7 +101,11 @@ type Idle struct {
 // IdleOff runs no idle timer, so the session's timeout alone bounds it.
 var IdleOff = Idle{set: true, off: true}
 
-// IdleAfter ends a session without keepAlive after d with no CDP message and no person's input.
+// IdleAfter ends a session, with EndReasonIdleTimeout, after d with no client connected and no
+// activity. A connected CDP client or takeover viewer holds it off for as long as it stays
+// connected, whether or not it sends anything, so d counts from when the last one goes; a
+// session whose client stays connected and silent runs until its Timeout. On a KeepAlive
+// session it bounds each pause.
 func IdleAfter(d time.Duration) Idle { return Idle{set: true, d: d} }
 
 // IsZero reports whether the API's default applies.

@@ -91,6 +91,39 @@ func TestSecretFromTheEnvironment(t *testing.T) {
 	}
 }
 
+func TestFileEvents(t *testing.T) {
+	unwrap := func(t *testing.T, typ, data string) Event {
+		t.Helper()
+		b := []byte(`{"id":"evt_abcdefghijklmnopqrstuvwxyz","type":"` + typ + `","createdAt":"2026-12-05T16:00:00Z","data":` + data + `}`)
+		ev, err := Verifier{Secrets: []string{secret}, Now: fixed}.Unwrap(b, headers(key, "msg_6", now, b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if e := ev.Envelope(); e.ID != "msg_6" || e.Type != typ || !e.CreatedAt.Equal(now) {
+			t.Errorf("envelope = %+v", e)
+		}
+		return ev
+	}
+	const file = `"sessionId":"iad_x","guid":"0f8fad5b","suggestedFilename":"report.pdf","size":2048`
+
+	ready, ok := unwrap(t, TypeFileReady, `{`+file+`,"path":"downloads/0f8fad5b","sha256":"ab12","keptUntil":"2026-12-12T16:00:00Z"}`).(*FileReady)
+	if !ok || ready.SessionID != "iad_x" || ready.Path != "downloads/0f8fad5b" || ready.Size != 2048 || ready.SHA256 != "ab12" || ready.KeptUntil.IsZero() {
+		t.Errorf("file.ready = %+v", ready)
+	}
+	notKept, ok := unwrap(t, TypeFileNotKept, `{`+file+`,"reason":"quota"}`).(*FileNotKept)
+	if !ok || notKept.Reason != NotKeptQuota || notKept.SuggestedFilename != "report.pdf" {
+		t.Errorf("file.not_kept = %+v", notKept)
+	}
+	exported, ok := unwrap(t, TypeFileExported, `{`+file+`,"sha256":"ab12","destination":{"kind":"s3","bucket":"acme-downloads","name":"string/iad_x/0f8fad5b/report.pdf"}}`).(*FileExported)
+	if !ok || exported.Destination.Kind != "s3" || exported.Destination.Bucket != "acme-downloads" || exported.Destination.Name == "" {
+		t.Errorf("file.exported = %+v", exported)
+	}
+	failed, ok := unwrap(t, TypeFileExportFailed, `{`+file+`,"reason":"403 AccessDenied"}`).(*FileExportFailed)
+	if !ok || failed.Reason != "403 AccessDenied" || failed.GUID != "0f8fad5b" {
+		t.Errorf("file.export_failed = %+v", failed)
+	}
+}
+
 func TestUnknownEventType(t *testing.T) {
 	b := []byte(`{"id":"evt_abcdefghijklmnopqrstuvwxyz","type":"session.ended","createdAt":"2026-12-05T16:00:00Z","data":{"sessionId":"iad_x"}}`)
 	ev, err := Verifier{Secrets: []string{secret}, Now: fixed}.Unwrap(b, headers(key, "msg_5", now, b))

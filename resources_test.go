@@ -106,12 +106,56 @@ func TestFilesSettings(t *testing.T) {
 	if err != nil || got.KeepFor != KeepFor7d {
 		t.Fatalf("Settings = %+v, %v", got, err)
 	}
-	got, err = c.Files.UpdateSettings(t.Context(), &FilesSettings{KeepFor: KeepFor30d})
+	got, err = c.Files.UpdateSettings(t.Context(), &FilesSettingsUpdateParams{KeepFor: KeepFor30d})
 	if err != nil || got.KeepFor != KeepFor30d {
 		t.Fatalf("UpdateSettings = %+v, %v", got, err)
 	}
 	if body := string(f.last().Body); body != `{"keepFor":"30d"}` {
 		t.Errorf("PATCH body = %s", body)
+	}
+}
+
+func TestFilesSettingsDestination(t *testing.T) {
+	f, c := newFake(t)
+	f.handle("PATCH /v1/files/settings", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []byte(`{"keepFor":"7d","destination":{"kind":"s3","bucket":"acme-downloads","region":"us-east-1","accessKeyId":"AKIA…WXYZ","secretAccessKey":"…9f3a","prefix":"string/","state":"verifying"}}`))
+	})
+	got, err := c.Files.UpdateSettings(t.Context(), &FilesSettingsUpdateParams{Destination: &FilesDestinationParams{
+		Kind: DestinationS3, Bucket: "acme-downloads", Region: "us-east-1", AccessKeyID: "AKIAEXAMPLEWXYZ", SecretAccessKey: "not-a-real-secret", Prefix: "string/",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := got.Destination; d == nil || d.Kind != DestinationS3 || d.State != DestinationVerifying || d.Bucket != "acme-downloads" || d.CheckedAt != nil {
+		t.Errorf("destination = %+v", d)
+	}
+	want := `{"destination":{"kind":"s3","bucket":"acme-downloads","region":"us-east-1","accessKeyId":"AKIAEXAMPLEWXYZ","secretAccessKey":"not-a-real-secret","prefix":"string/"}}`
+	if body := string(f.last().Body); body != want {
+		t.Errorf("PATCH body = %s", body)
+	}
+
+	// Removing the destination sends an explicit null; an answer with a null has none.
+	f2, c2 := newFake(t)
+	f2.handle("PATCH /v1/files/settings", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []byte(`{"keepFor":"7d","destination":null}`))
+	})
+	got, err = c2.Files.UpdateSettings(t.Context(), &FilesSettingsUpdateParams{RemoveDestination: true})
+	if err != nil || got.Destination != nil {
+		t.Fatalf("UpdateSettings = %+v, %v", got, err)
+	}
+	if body := string(f2.last().Body); body != `{"destination":null}` {
+		t.Errorf("PATCH body = %s", body)
+	}
+
+	// Nothing to change, and both a destination and its removal, never reach the API.
+	if _, err := c2.Files.UpdateSettings(t.Context(), &FilesSettingsUpdateParams{}); err == nil {
+		t.Error("an empty update was sent")
+	}
+	if _, err := c2.Files.UpdateSettings(t.Context(), &FilesSettingsUpdateParams{RemoveDestination: true, Destination: &FilesDestinationParams{Kind: DestinationAzure}}); err == nil {
+		t.Error("an update that sets and removes the destination was sent")
+	}
+	if n := len(f2.requests()); n != 1 {
+		t.Errorf("%d requests reached the API, want 1", n)
 	}
 }
 
@@ -340,12 +384,15 @@ func TestPresetConfigRoundTrips(t *testing.T) {
 	f.handle("PUT /v1/presets/{name}", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 201, fixture(t, "preset.json"))
 	})
-	p, err := c.Presets.Publish(context.Background(), "scraper", &SessionCreateParams{Timeout: new(15 * time.Minute), Solve: SolvePaid})
+	p, err := c.Presets.Publish(context.Background(), "scraper", &SessionCreateParams{Timeout: new(15 * time.Minute), Solve: SolvePaid, KeepAlive: new(true), PauseDelay: new(time.Minute)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(f.last().Body); got != `{"config":{"solve":"paid","timeout":"15m"}}` {
+	if got := string(f.last().Body); got != `{"config":{"keepAlive":true,"solve":"paid","timeout":"15m","pauseDelay":"1m"}}` {
 		t.Errorf("body = %s", got)
+	}
+	if p.Config.PauseDelay == nil || *p.Config.PauseDelay != time.Minute {
+		t.Errorf("preset pause delay = %v", p.Config.PauseDelay)
 	}
 	if p.Version != 2 || *p.Config.Timeout != 15*time.Minute || p.Config.Idle.Duration() != 2*time.Minute || p.Config.Proxy.Country != "DE" {
 		t.Errorf("preset = %+v", p)
@@ -374,6 +421,52 @@ func TestUsageReport(t *testing.T) {
 	}
 	if _, err := c.Usage.Get(context.Background(), &UsageParams{}); err == nil {
 		t.Error("a report without a start was asked for")
+	}
+}
+
+func TestUsageReportIncludedSolves(t *testing.T) {
+	get := func(body []byte) *UsageReport {
+		t.Helper()
+		f, c := newFake(t)
+		f.handle("GET /v1/usage", func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, body)
+		})
+		rep, err := c.Usage.Get(context.Background(), &UsageParams{Start: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rep
+	}
+	body := fixture(t, "usage_report.json")
+	rep := get(body)
+	if rep.IncludedSolves == nil || *rep.IncludedSolves != (IncludedSolves{Month: "2027-01", Included: 15, Used: 4, Left: 11}) {
+		t.Errorf("included solves = %+v", rep.IncludedSolves)
+	}
+
+	// A plan that includes no standard paid solves sends no member: the field is nil, which a
+	// zero-valued struct would hide.
+	var without map[string]json.RawMessage
+	if err := json.Unmarshal(body, &without); err != nil {
+		t.Fatal(err)
+	}
+	delete(without, "includedSolves")
+	body, err := json.Marshal(without)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep = get(body)
+	if rep.IncludedSolves != nil {
+		t.Errorf("a report without included solves read %+v", rep.IncludedSolves)
+	}
+	if rep.SpendCap == nil || rep.Total.Spend != 1.5 {
+		t.Errorf("a report without included solves lost a field: %+v", rep)
+	}
+	out, err := json.Marshal(rep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(out, []byte("includedSolves")) {
+		t.Errorf("a report without included solves encodes one: %s", out)
 	}
 }
 

@@ -24,8 +24,10 @@ func TestCreateSendsTheAPIsForm(t *testing.T) {
 		SolveBudget: new(1500 * time.Millisecond),
 		Queue:       new(time.Duration(0)),
 		KeepAlive:   new(true),
+		PauseDelay:  new(5 * time.Minute),
 		Idle:        IdleOff,
-		Proxy:       &Proxy{Type: ProxyResidential, Country: "US"},
+		ByteCap:     new(int64(500_000_000)),
+		Proxy:       &Proxy{Type: ProxyResidential, Country: "US", State: "CA", City: "Fresno"},
 		Labels:      map[string]string{"task": "trial"},
 	}, WithIdempotencyKey("my-key"))
 	if err != nil {
@@ -41,8 +43,10 @@ func TestCreateSendsTheAPIsForm(t *testing.T) {
 		"solveBudget": "1s500ms",
 		"queue":       "0s",
 		"keepAlive":   true,
+		"pauseDelay":  "5m",
 		"idle":        "off",
-		"proxy":       map[string]any{"type": "residential", "country": "US"},
+		"byteCap":     float64(500_000_000),
+		"proxy":       map[string]any{"type": "residential", "country": "US", "state": "CA", "city": "Fresno"},
 		"labels":      map[string]any{"task": "trial"},
 	}
 	if got, w := fmt.Sprint(body), fmt.Sprint(want); got != w {
@@ -60,6 +64,9 @@ func TestCreateSendsTheAPIsForm(t *testing.T) {
 	}
 	if s.KeyID != 42 {
 		t.Errorf("keyId = %d", s.KeyID)
+	}
+	if !s.KeepAlive || s.PauseDelay != 5*time.Minute {
+		t.Errorf("keepAlive %v, pause delay %s", s.KeepAlive, s.PauseDelay)
 	}
 }
 
@@ -237,6 +244,8 @@ func TestConnectURL(t *testing.T) {
 		Timeout:    new(10 * time.Minute),
 		Idle:       IdleOff,
 		KeepAlive:  new(true),
+		PauseDelay: new(5 * time.Minute),
+		ByteCap:    new(int64(500_000_000)),
 		Extensions: []string{"ext_a", "ext_b"},
 	}, IncludeKey())
 	if err != nil {
@@ -247,7 +256,7 @@ func TestConnectURL(t *testing.T) {
 		t.Errorf("url = %s", u)
 	}
 	q := parsed.Query()
-	for k, want := range map[string]string{"key": testKey, "os": "macos", "proxy": "residential", "country": "DE", "timeout": "10m", "idle": "off", "keepAlive": "true", "extensions": "ext_a,ext_b"} {
+	for k, want := range map[string]string{"key": testKey, "os": "macos", "proxy": "residential", "country": "DE", "timeout": "10m", "idle": "off", "keepAlive": "true", "pauseDelay": "5m", "byteCap": "500000000", "extensions": "ext_a,ext_b"} {
 		if q.Get(k) != want {
 			t.Errorf("%s = %q, want %q", k, q.Get(k), want)
 		}
@@ -285,6 +294,14 @@ func TestConnectURL(t *testing.T) {
 	}
 	if _, err := c.Sessions.ConnectURL(&SessionCreateParams{Proxy: &Proxy{Type: ProxyCustom, URL: "http://u:p@h:1"}}); err == nil {
 		t.Error("a custom proxy URL was put in a URL")
+	}
+	strict := true
+	if _, err := c.Sessions.ConnectURL(&SessionCreateParams{Proxy: &Proxy{Type: ProxyDatacenter, StrictGeo: &strict}}); err == nil {
+		t.Error("Proxy.StrictGeo, which the URL cannot carry, was dropped silently")
+	}
+	u, err = c.Sessions.ConnectURL(&SessionCreateParams{Proxy: &Proxy{Type: ProxyResidential, Country: "US", State: "CA", City: "Fresno"}})
+	if err != nil || !strings.Contains(u, "state=CA") || !strings.Contains(u, "city=Fresno") {
+		t.Errorf("ConnectURL with a proxy state and city = %s, %v", u, err)
 	}
 }
 

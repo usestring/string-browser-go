@@ -43,17 +43,30 @@ const (
 	UsageByHour UsageGranularity = "hour"
 )
 
+// Currency is the unit of a report's amounts.
+type Currency string
+
+const CurrencyUSD Currency = "usd"
+
 // UsageReport is spend and usage over a window. Amounts are in Currency (USD).
 type UsageReport struct {
-	Start       time.Time        `json:"start"`
-	End         time.Time        `json:"end"`
-	Currency    string           `json:"currency"`
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	Currency Currency  `json:"currency"`
+	// ToppedUp is whether the account may use the residential proxy and paid solves. It is
+	// false for an account that has never paid, whose creates asking for either are refused
+	// with CodeTopUpRequired. It does not depend on the window.
+	ToppedUp    bool             `json:"toppedUp"`
 	Granularity UsageGranularity `json:"granularity"`
 	// SpendCap is the key's spend cap, when KeyID names a key that has one.
-	SpendCap *SpendCap    `json:"spendCap,omitempty"`
-	Total    UsageFigures `json:"total"`
-	Days     []UsageDay   `json:"days,omitempty"`
-	Hours    []UsageHour  `json:"hours,omitempty"`
+	SpendCap *SpendCap `json:"spendCap,omitempty"`
+	// IncludedSolves is the account's included standard paid solves for the current UTC
+	// month. It is present only on a plan that includes standard paid solves, and nil on any
+	// other. It does not depend on the window.
+	IncludedSolves *IncludedSolves `json:"includedSolves,omitempty"`
+	Total          UsageFigures    `json:"total"`
+	Days           []UsageDay      `json:"days,omitempty"`
+	Hours          []UsageHour     `json:"hours,omitempty"`
 	// Keys is every key with a charge in the window, highest spend first.
 	Keys []UsageKey `json:"keys"`
 	// Labels is the GroupBy label's values, highest spend first.
@@ -247,15 +260,38 @@ func (p UsagePreset) MarshalJSON() ([]byte, error) {
 
 // SpendCap is a key's spend cap and its spend in the current period.
 type SpendCap struct {
-	Limit float64 `json:"limit"`
-	// Period is "day", "month" or "lifetime".
-	Period string `json:"period"`
+	Limit  float64        `json:"limit"`
+	Period SpendCapPeriod `json:"period"`
 	// PeriodStart is nil for a lifetime cap.
 	PeriodStart *time.Time `json:"periodStart"`
 	// Spent is the key's spend on every String product; BrowserSpent is String Browser's part.
 	Spent        float64 `json:"spent"`
 	BrowserSpent float64 `json:"browserSpent"`
 }
+
+// IncludedSolves is the standard paid solves a plan includes, for one UTC month. A standard
+// paid solve is charged only once the month's included ones are used. Unused ones do not carry
+// over to the next month.
+type IncludedSolves struct {
+	// Month is the UTC month, "2006-01".
+	Month string `json:"month"`
+	// Included is how many the month includes so far: each started hour of a session's active
+	// time adds 5.
+	Included int64 `json:"included"`
+	// Used is how many standard paid solves the included ones have covered.
+	Used int64 `json:"used"`
+	// Left is how many more they still cover.
+	Left int64 `json:"left"`
+}
+
+// SpendCapPeriod is the period a key's spend cap counts over.
+type SpendCapPeriod string
+
+const (
+	SpendCapDaily    SpendCapPeriod = "day"
+	SpendCapMonthly  SpendCapPeriod = "month"
+	SpendCapLifetime SpendCapPeriod = "lifetime"
+)
 
 // Get returns a usage report.
 func (s *UsageService) Get(ctx context.Context, params *UsageParams, opts ...RequestOption) (*UsageReport, error) {
@@ -368,8 +404,6 @@ func (p UsageAlertUpdateParams) MarshalJSON() ([]byte, error) {
 func alertPath(id string) string { return endpoint("usage", "alerts", id) }
 
 // Create makes an alert.
-//
-// Not yet served: the API may refuse this until webhook delivery is switched on.
 func (s *UsageAlertService) Create(ctx context.Context, params *UsageAlertCreateParams, opts ...RequestOption) (*UsageAlert, error) {
 	if params == nil {
 		return nil, errors.New("stringbrowser: UsageAlertCreateParams is required")
@@ -402,8 +436,6 @@ func (s *UsageAlertService) Get(ctx context.Context, id string, opts ...RequestO
 }
 
 // Update changes an alert. Changing its budget or thresholds re-arms them for the period.
-//
-// Not yet served: the API may refuse this until webhook delivery is switched on.
 func (s *UsageAlertService) Update(ctx context.Context, id string, params *UsageAlertUpdateParams, opts ...RequestOption) (*UsageAlert, error) {
 	if params == nil {
 		return nil, errors.New("stringbrowser: UsageAlertUpdateParams is required")
@@ -416,8 +448,6 @@ func (s *UsageAlertService) Update(ctx context.Context, id string, params *Usage
 }
 
 // Delete deletes an alert.
-//
-// Not yet served: the API may refuse this until webhook delivery is switched on.
 func (s *UsageAlertService) Delete(ctx context.Context, id string, opts ...RequestOption) error {
 	return s.c.do(ctx, &request{method: http.MethodDelete, path: alertPath(id), idempotent: true}, nil, opts)
 }

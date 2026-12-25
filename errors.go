@@ -122,6 +122,41 @@ func ConcurrencyFrom(h http.Header) (c Concurrency, ok bool) {
 	return Concurrency{Limit: limit, Used: used}, true
 }
 
+// CreateDecodeError is returned by Sessions.Create when the API made a session and its answer
+// could not be read as a Session. No Session is returned, so Create ends the session the API
+// made instead of leaving it to run until its timeout.
+//
+//	var decodeErr *stringbrowser.CreateDecodeError
+//	if errors.As(err, &decodeErr) && decodeErr.SessionID != "" && !decodeErr.Ended {
+//		_ = c.Sessions.End(ctx, decodeErr.SessionID)
+//	}
+type CreateDecodeError struct {
+	// SessionID is the session the API made, read from the answer. It is empty when the answer
+	// carried no id that could be read; then nothing was ended, and the session, if the API
+	// made one, runs until its timeout.
+	SessionID string
+	// Ended is true when the session was ended. When it is false and SessionID is set, the one
+	// attempt to end it failed and the session may still be running: end it with Sessions.End.
+	Ended bool
+	// Err is why the answer could not be read.
+	Err error
+}
+
+func (e *CreateDecodeError) Error() string {
+	msg := "stringbrowser: POST /sessions: decoding the answer: " + e.Err.Error()
+	switch {
+	case e.SessionID == "":
+		return msg + "; the answer carried no session id, so no session was ended"
+	case e.Ended:
+		return msg + "; session " + e.SessionID + " was ended"
+	default:
+		return msg + "; ending session " + e.SessionID + " failed, so it may still be running"
+	}
+}
+
+// Unwrap returns the error the answer failed to read with.
+func (e *CreateDecodeError) Unwrap() error { return e.Err }
+
 // ErrWaitTimeout is returned when a Wait* call's context ends before what it waits for. It
 // wraps context.DeadlineExceeded.
 var ErrWaitTimeout = fmt.Errorf("stringbrowser: wait timed out: %w", context.DeadlineExceeded)
@@ -149,12 +184,18 @@ const (
 	CodeCredentialMalformed Code = "credential_malformed"
 	CodeKeyUnknown          Code = "key_unknown"
 	CodeScopeMissing        Code = "scope_missing"
-	CodeKeySpendCap         Code = "key_spend_cap"
-	CodeCreditsExhausted    Code = "credits_exhausted"
-	CodeSolveDisabled       Code = "solve_disabled"
-	CodeRecordingDisabled   Code = "recording_disabled"
-	CodeCaptureDisabled     Code = "capture_disabled"
-	CodeZeroRetention       Code = "zero_retention"
+	// CodeNotInPlan refuses what the account's plan does not include, such as a KeepFor past
+	// FilesSettings.MaxKeepFor.
+	CodeNotInPlan        Code = "not_in_plan"
+	CodeKeySpendCap      Code = "key_spend_cap"
+	CodeCreditsExhausted Code = "credits_exhausted"
+	// CodeTopUpRequired refuses the residential proxy and paid solves to an account that has
+	// never paid (UsageReport.ToppedUp is false).
+	CodeTopUpRequired     Code = "top_up_required"
+	CodeSolveDisabled     Code = "solve_disabled"
+	CodeRecordingDisabled Code = "recording_disabled"
+	CodeCaptureDisabled   Code = "capture_disabled"
+	CodeZeroRetention     Code = "zero_retention"
 
 	// Limits and capacity; each is retryable.
 	CodeConcurrencyLimit Code = "concurrency_limit"
@@ -179,6 +220,10 @@ const (
 	CodeTakeoverActive     Code = "takeover_active"
 	CodeHandoffOpen        Code = "handoff_open"
 	CodeHandoffEnded       Code = "handoff_ended"
+	// CodeSessionNotEnded and CodeSessionDataCopying refuse deleting what is stored of a
+	// session that still runs, or that ended so lately its files may still be copying to storage.
+	CodeSessionNotEnded    Code = "session_not_ended"
+	CodeSessionDataCopying Code = "session_data_copying"
 
 	// Proxies, profiles, recordings, files, extensions and presets.
 	CodeProxyNotAllowed      Code = "proxy_not_allowed"
@@ -204,6 +249,15 @@ const (
 	CodeInvalidPageRange  Code = "invalid_page_range"
 	CodeOutputTooLarge    Code = "output_too_large"
 	CodeChallengeUnsolved Code = "challenge_unsolved"
+
+	// Assertions and logins. The API does not serve logins yet, so the three login codes are
+	// not returned.
+	CodeAssertionInvalid    Code = "assertion_invalid"
+	CodeAssertionNotAllowed Code = "assertion_not_allowed"
+	CodeInvalidOrigin       Code = "invalid_origin"
+	CodeLoginExists         Code = "login_exists"
+	CodeLoginRunOpen        Code = "login_run_open"
+	CodeLoginRun            Code = "login_run"
 
 	CodeInternal Code = "internal"
 )

@@ -1,7 +1,10 @@
 package stringbrowser
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"iter"
 	"net/http"
 	"strconv"
@@ -16,6 +19,8 @@ const (
 	// defaultCreateQueue is the API's queueing time when SessionCreateParams.Queue is unset.
 	defaultCreateQueue = 20 * time.Second
 	defaultSessionPoll = 2 * time.Second
+	// createUndoTimeout bounds ending a session whose create answer could not be read.
+	createUndoTimeout = 10 * time.Second
 )
 
 // SessionService starts, reads and ends sessions. Its fields reach a session's parts.
@@ -49,6 +54,11 @@ func sessionPath(id string, rest ...string) string {
 // never makes a second session: it carries an Idempotency-Key (WithIdempotencyKey to choose
 // it). When the account is at its session limit the error is ErrRateLimit with
 // CodeConcurrencyLimit, and its Concurrency says where the account stands.
+//
+// When the API made the session and its answer cannot be read as a Session, Create returns no
+// session: it ends the one the API made, so it does not run on unused until its timeout, and
+// returns a *CreateDecodeError that says which session that was and whether ending it
+// succeeded.
 func (s *SessionService) Create(ctx context.Context, params *SessionCreateParams, opts ...RequestOption) (*Session, error) {
 	if params == nil {
 		params = &SessionCreateParams{}
@@ -57,18 +67,57 @@ func (s *SessionService) Create(ctx context.Context, params *SessionCreateParams
 	if params.Queue != nil {
 		wait = *params.Queue
 	}
-	var out Session
-	err := s.c.do(ctx, &request{
+	resp, err := s.c.send(ctx, &request{
 		method:         http.MethodPost,
 		path:           "/sessions",
 		json:           params,
 		idempotencyKey: true,
 		timeout:        wait + createSlack,
-	}, &out, opts)
+	}, opts)
 	if err != nil {
 		return nil, err
 	}
+	defer resp.Body.Close()
+	// The whole answer is read first, so the session's id can still be found in an answer that
+	// does not decode.
+	raw, err := io.ReadAll(resp.Body)
+	var out Session
+	if err == nil {
+		err = json.NewDecoder(bytes.NewReader(raw)).Decode(&out)
+	}
+	if err != nil {
+		return nil, s.endUnread(ctx, raw, err)
+	}
 	return &out, nil
+}
+
+// endUnread ends the session of a create whose answer, raw, failed to read with cause, and
+// returns the error Create answers with. The session is ended once, without retries, within
+// createUndoTimeout; the caller's context bounds nothing here, because a caller that has given
+// up still wants the session ended.
+func (s *SessionService) endUnread(ctx context.Context, raw []byte, cause error) error {
+	e := &CreateDecodeError{SessionID: sessionIDIn(raw), Err: cause}
+	if e.SessionID == "" {
+		return e
+	}
+	ectx, cancel := context.WithTimeout(context.WithoutCancel(ctx), createUndoTimeout)
+	defer cancel()
+	// The create's own options are not passed on: its response header belongs to the create.
+	e.Ended = s.End(ectx, e.SessionID, WithMaxRetries(0)) == nil
+	return e
+}
+
+// sessionIDIn reads the "id" member of a JSON object when it is a string, and "" otherwise.
+func sessionIDIn(raw []byte) string {
+	var members map[string]json.RawMessage
+	if json.Unmarshal(raw, &members) != nil {
+		return ""
+	}
+	var id string
+	if json.Unmarshal(members["id"], &id) != nil {
+		return ""
+	}
+	return id
 }
 
 // Get reads a session, live or ended.
@@ -150,7 +199,8 @@ func (s *SessionService) Rotate(ctx context.Context, id string, opts ...RequestO
 // cookies and storage stay as they are, and paused time is billed at the paused rate. Pausing
 // a paused session answers it as it is. The API refuses with ErrConflict while the session is
 // starting, has an open handoff or a person in control, or is busy with another call
-// (CodeSessionBusy, which is retryable).
+// (CodeSessionBusy, which is retryable), and with 403 and CodeNotInPlan on a plan whose
+// sessions do not pause.
 func (s *SessionService) Pause(ctx context.Context, id string, opts ...RequestOption) (*Session, error) {
 	return s.post(ctx, id, "pause", opts)
 }

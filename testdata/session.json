@@ -24,9 +24,9 @@
   "timeout": "1h",
   "idle": "off",
   "keepAlive": true,
+  "pauseDelay": "5m",
   "takeover": true,
   "proxy": {"type": "residential", "country": "US"},
   "solve": "free",
-  "solveBudget": "35s",
-  "solveWidgets": "on_request"
+  "solveBudget": "35s"
 }

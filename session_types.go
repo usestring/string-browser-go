@@ -10,19 +10,32 @@ import (
 type SessionCreateParams struct {
 	// Everyday settings.
 
-	// Tier is the CPU tier, TierShared by default.
+	// Tier is the CPU tier, TierShared by default. TierPriority is not served yet.
 	Tier Tier `json:"tier,omitempty"`
 	// Proxy is the session's egress, String's datacenter proxy in the region's country by
 	// default.
 	Proxy *Proxy `json:"proxy,omitempty"`
-	// OS is the operating system the browser presents, OSWindows by default.
+	// OS is the operating system the browser presents, OSWindows by default. See OS for the
+	// values the API accepts.
 	OS OS `json:"os,omitempty"`
-	// Timeout is the session's life, 10s to 24h within the plan's maximum.
+	// Timeout is the session's life, 10s to 72h within the plan's maximum. With KeepAlive it is
+	// 24h by default and at most.
 	Timeout *time.Duration `json:"timeout,omitempty"`
 	// KeepAlive keeps the session through disconnects until its Timeout.
 	KeepAlive *bool `json:"keepAlive,omitempty"`
+	// PauseDelay is how long a KeepAlive session goes with no client before it pauses, 10s to
+	// 1h and no longer than its Idle or Timeout (10s by default). A client that reconnects
+	// within the delay finds the browser running, and the wait bills at the active rate. The
+	// API refuses it without KeepAlive, and on a plan whose sessions do not pause, with
+	// CodeInvalidRequest and Field "/pauseDelay".
+	PauseDelay *time.Duration `json:"pauseDelay,omitempty"`
 	// Record records each tab, to watch afterwards.
 	Record *bool `json:"record,omitempty"`
+	// RecordWindow adds one track of the whole browser window (tab strip, address bar, page,
+	// dialogs and popups) to the session's recording, whenever it records. Only a session with
+	// Takeover has a window: unset, it is on with Takeover and off without; new(false) turns it
+	// off. It starts no recording, and a session's details do not echo it.
+	RecordWindow *bool `json:"recordWindow,omitempty"`
 	// Solve is which challenges String solves in the tab, SolveFree by default.
 	Solve SolveMode `json:"solve,omitempty"`
 
@@ -31,16 +44,28 @@ type SessionCreateParams struct {
 	// Preset creates from a saved preset: "name" for its current version, "name@3" for one
 	// version. Fields set here override the preset's.
 	Preset string `json:"preset,omitempty"`
-	// Build pins a browser build; the region's current one by default.
+	// Build names a browser build; the region's current one by default. The API accepts only
+	// the region's current build today, and refuses any other with 400, CodeInvalidRequest and
+	// Field "/build".
 	Build    string    `json:"build,omitempty"`
 	Viewport *Viewport `json:"viewport,omitempty"`
-	// InputPacing humanizes plain mouse and key events. InputPacingOff, the default, is the one
-	// value the API serves.
+	// InputPacing humanizes the client's plain mouse and key events, so a stock click needs no
+	// humanizing of its own. InputPacingOff by default.
 	InputPacing InputPacing `json:"inputPacing,omitempty"`
-	// SolveBudget is the budget per solve, 5s to 45s (22s by default).
+	// SolveBudget is the budget per solve, 5s to 45s (35s by default).
 	SolveBudget *time.Duration `json:"solveBudget,omitempty"`
-	// SolveWidgets is when a challenge widget in a page is solved.
-	SolveWidgets SolveWidgets `json:"solveWidgets,omitempty"`
+	// SiteWalls is what the session does when a site answers a page with its own bot wall,
+	// which no solve clears. Left unset, it is SiteWallsNewExit on ProxyDatacenter and
+	// ProxyResidential, and SiteWallsReport with a custom proxy, from a profile, and with
+	// SolveManual or SolveOff.
+	SiteWalls SiteWalls `json:"siteWalls,omitempty"`
+	// ByteCap ends the session once it has carried this many bytes through its proxy, up and
+	// down added together, as Session.Usage counts them: new(int64(500_000_000)). From 1 to
+	// 9007199254740991; nil sets no cap. At the cap the session ends with
+	// EndReasonByteCapReached, and is not paused. It can pass the cap by up to 32 KiB each way
+	// for each connection it had open, and nothing changes the cap of a running session.
+	// Screenshot, PDF and Content take none.
+	ByteCap *int64 `json:"byteCap,omitempty"`
 	// Takeover lets a person take control through a takeover link.
 	Takeover *bool `json:"takeover,omitempty"`
 	// WebMCP gives the session's CDP connection the WebMCP domain, to find and call the tools a
@@ -58,7 +83,8 @@ type SessionCreateParams struct {
 	// Queue is how long a create queues when the account is at its session limit, 0s to 2m
 	// (20s by default). Zero refuses at once.
 	Queue *time.Duration `json:"queue,omitempty"`
-	// Idle ends a session after a time with no activity (5m by default, 1h with KeepAlive).
+	// Idle ends a session after a time with no client connected and no activity (5m by default,
+	// 1h with KeepAlive). See IdleAfter.
 	Idle Idle `json:"idle,omitzero"`
 	// Labels tag the session, to list, end and report usage by. Up to 16.
 	Labels map[string]string `json:"labels,omitempty"`
@@ -73,10 +99,11 @@ func (p SessionCreateParams) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		alias
 		Timeout     *durationText `json:"timeout,omitempty"`
+		PauseDelay  *durationText `json:"pauseDelay,omitempty"`
 		SolveBudget *durationText `json:"solveBudget,omitempty"`
 		Grace       *durationText `json:"grace,omitempty"`
 		Queue       *durationText `json:"queue,omitempty"`
-	}{alias(p), toText(p.Timeout), toText(p.SolveBudget), toText(p.Grace), toText(p.Queue)})
+	}{alias(p), toText(p.Timeout), toText(p.PauseDelay), toText(p.SolveBudget), toText(p.Grace), toText(p.Queue)})
 }
 
 func (p *SessionCreateParams) UnmarshalJSON(b []byte) error {
@@ -84,6 +111,7 @@ func (p *SessionCreateParams) UnmarshalJSON(b []byte) error {
 	aux := struct {
 		*alias
 		Timeout     *durationText `json:"timeout"`
+		PauseDelay  *durationText `json:"pauseDelay"`
 		SolveBudget *durationText `json:"solveBudget"`
 		Grace       *durationText `json:"grace"`
 		Queue       *durationText `json:"queue"`
@@ -92,6 +120,7 @@ func (p *SessionCreateParams) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	p.Timeout, p.SolveBudget, p.Grace, p.Queue = fromText(aux.Timeout), fromText(aux.SolveBudget), fromText(aux.Grace), fromText(aux.Queue)
+	p.PauseDelay = fromText(aux.PauseDelay)
 	return nil
 }
 
@@ -104,6 +133,18 @@ type Proxy struct {
 	URL string `json:"url,omitempty"`
 	// Country is an ISO 3166-1 alpha-2 code ("US"), for ProxyDatacenter and ProxyResidential.
 	Country string `json:"country,omitempty"`
+	// State is a US state for ProxyResidential with Country "US", as its two-letter code
+	// ("CA"). Best effort: when no exit in the state is found the session exits in another
+	// state and starts up to 4s slower, unless StrictGeo is set, which ends it with
+	// EndReasonExitGeoMismatch. Session.Exit says where it is.
+	State string `json:"state,omitempty"`
+	// City is a city within Country (and State, when set) for ProxyResidential, compared
+	// without case. Best effort: the exit can be elsewhere in the state.
+	City string `json:"city,omitempty"`
+	// StrictGeo keeps the session in its time zone when its exit is lost: it ends with
+	// EndReasonExitLost when no exit is left there. For ProxyDatacenter and ProxyResidential, and
+	// on a create only: ConnectURL refuses it, since the URL has no parameter for it.
+	StrictGeo *bool `json:"strictGeo,omitempty"`
 }
 
 // Viewport is the browser window's size in CSS pixels.
@@ -159,6 +200,8 @@ type Session struct {
 	// Diagnostics is the browser build, CPU tier, persona and device that served the session,
 	// to quote when reporting a problem. Its contents may change.
 	Diagnostics *Diagnostics `json:"diagnostics,omitempty"`
+	// Usage is what the session has used so far. Nil when the API sent none.
+	Usage *SessionUsage `json:"usage,omitempty"`
 
 	Exit  *Exit         `json:"exit,omitempty"`
 	Proxy *SessionProxy `json:"proxy,omitempty"`
@@ -167,14 +210,19 @@ type Session struct {
 	Extensions []string          `json:"extensions,omitempty"`
 	Navigation *Navigation       `json:"navigation,omitempty"`
 
-	Timeout      time.Duration `json:"timeout,omitempty"`
-	Idle         Idle          `json:"idle,omitzero"`
-	Grace        time.Duration `json:"grace,omitempty"`
-	KeepAlive    bool          `json:"keepAlive,omitempty"`
-	Takeover     bool          `json:"takeover,omitempty"`
-	Solve        SolveMode     `json:"solve,omitempty"`
-	SolveBudget  time.Duration `json:"solveBudget,omitempty"`
-	SolveWidgets SolveWidgets  `json:"solveWidgets,omitempty"`
+	Timeout   time.Duration `json:"timeout,omitempty"`
+	Idle      Idle          `json:"idle,omitzero"`
+	Grace     time.Duration `json:"grace,omitempty"`
+	KeepAlive bool          `json:"keepAlive,omitempty"`
+	// PauseDelay is the pause delay a KeepAlive session runs with, the default filled in. Zero
+	// on a session without KeepAlive and on one whose plan's sessions do not pause.
+	PauseDelay  time.Duration `json:"pauseDelay,omitempty"`
+	Takeover    bool          `json:"takeover,omitempty"`
+	Solve       SolveMode     `json:"solve,omitempty"`
+	SolveBudget time.Duration `json:"solveBudget,omitempty"`
+	// ByteCap is the byte cap the session was created with, kept once it has ended. Zero for
+	// a session created with none.
+	ByteCap int64 `json:"byteCap,omitempty"`
 
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt time.Time  `json:"expiresAt,omitzero"`
@@ -190,6 +238,7 @@ func (s *Session) UnmarshalJSON(b []byte) error {
 		*alias
 		Timeout     *durationText `json:"timeout"`
 		Grace       *durationText `json:"grace"`
+		PauseDelay  *durationText `json:"pauseDelay"`
 		SolveBudget *durationText `json:"solveBudget"`
 		Recorded    millis        `json:"recordedMs"`
 	}{alias: (*alias)(s)}
@@ -197,6 +246,7 @@ func (s *Session) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	s.Timeout, s.Grace, s.SolveBudget = deref(fromText(aux.Timeout)), deref(fromText(aux.Grace)), deref(fromText(aux.SolveBudget))
+	s.PauseDelay = deref(fromText(aux.PauseDelay))
 	s.Recorded = time.Duration(aux.Recorded)
 	return nil
 }
@@ -213,9 +263,10 @@ func (s Session) MarshalJSON() ([]byte, error) {
 		alias
 		Timeout     *durationText `json:"timeout,omitempty"`
 		Grace       *durationText `json:"grace,omitempty"`
+		PauseDelay  *durationText `json:"pauseDelay,omitempty"`
 		SolveBudget *durationText `json:"solveBudget,omitempty"`
 		Recorded    millis        `json:"recordedMs,omitempty"`
-	}{alias(s), opt(s.Timeout), opt(s.Grace), opt(s.SolveBudget), millis(s.Recorded)})
+	}{alias(s), opt(s.Timeout), opt(s.Grace), opt(s.PauseDelay), opt(s.SolveBudget), millis(s.Recorded)})
 }
 
 func deref[T any](p *T) T {
@@ -224,6 +275,24 @@ func deref[T any](p *T) T {
 		return zero
 	}
 	return *p
+}
+
+// SessionUsage is what a session's charges add up to so far. The figures are provisional while
+// Final is false: they are written about once a minute while the session runs, and once more
+// shortly after it ends.
+type SessionUsage struct {
+	// ActiveMs is the time the session was active, in milliseconds. Paused time is not in it.
+	ActiveMs int64 `json:"activeMs"`
+	// PausedMs is the time the session was paused, in milliseconds.
+	PausedMs int64 `json:"pausedMs"`
+	// Final reports whether the figures no longer change. Bill or reconcile from them only
+	// once it is true.
+	Final bool `json:"final"`
+	// Partial is true only with Final, for a session whose last figures never arrived: the
+	// figures are then a lower bound.
+	Partial bool `json:"partial,omitempty"`
+	// EgressBytes counts the session's bytes by egress class. Each byte is in one field.
+	EgressBytes UsageEgressBytes `json:"egressBytes"`
 }
 
 // Diagnostics is what a session reports of the browser and device that served it. It is for
@@ -290,7 +359,9 @@ type SessionListParams struct {
 type Tier string
 
 const (
-	TierShared   Tier = "shared"
+	TierShared Tier = "shared"
+	// TierPriority is not served yet: a create that sends it is refused with 400,
+	// CodeInvalidRequest and Field "/tier".
 	TierPriority Tier = "priority"
 )
 
@@ -306,40 +377,58 @@ const (
 	ProxyDirect ProxyType = "direct"
 )
 
-// OS is a persona's operating system.
+// OS is the operating system a session's browser presents. The API accepts only the values it
+// serves, and refuses any other with 400, CodeInvalidRequest and Field "/os".
 type OS string
 
 const (
 	OSWindows OS = "windows"
-	OSMacOS   OS = "macos"
+	// OSMacOS is not served in production yet: a create that sends it is refused with 400,
+	// CodeInvalidRequest and Field "/os".
+	OSMacOS OS = "macos"
 )
 
-// SolveMode is which challenges String solves.
+// SolveMode is which challenges String solves, and when. It is the one solving choice.
 type SolveMode string
 
 const (
-	// SolveFree solves challenges a gesture clears.
+	// SolveFree solves challenges a gesture clears, each as it is detected, a widget in a
+	// page as well as a challenge page.
 	SolveFree SolveMode = "free"
-	// SolvePaid also solves challenges that need a paid solve.
+	// SolvePaid also solves challenges that need a paid solve, each billed.
 	SolvePaid SolveMode = "paid"
-	SolveOff  SolveMode = "off"
+	// SolveManual solves nothing until asked: every challenge is reported and left, and is
+	// solved when the client sends String.solve for its tab. A solve asked for this way is a
+	// paid one, billed, where only a paid solve clears the challenge.
+	SolveManual SolveMode = "manual"
+	// SolveOff solves nothing and detects nothing.
+	SolveOff SolveMode = "off"
 )
 
-// SolveWidgets is when a challenge widget inside a page is solved.
-type SolveWidgets string
-
-const (
-	// SolveWidgetsOnRequest reports the widget and solves it when asked.
-	SolveWidgetsOnRequest SolveWidgets = "on_request"
-	SolveWidgetsAuto      SolveWidgets = "auto"
-)
-
-// InputPacing is how much plain Input.* events are humanized. Off is the one setting the API
-// serves.
+// InputPacing is how much the client's plain Input.* mouse and key events are humanized.
 type InputPacing string
 
 const (
 	InputPacingOff InputPacing = "off"
+	// InputPacingPace times presses, releases and keys as a person's, in the client's order
+	// and at its coordinates.
+	InputPacingPace InputPacing = "pace"
+	// InputPacingFull is InputPacingPace plus the mouse path a hand would take to each point.
+	InputPacingFull InputPacing = "full"
+)
+
+// SiteWalls is what a session does when a site answers a page with its own bot wall: a page
+// with nothing on it a solve can clear, such as a sign-in wall.
+type SiteWalls string
+
+const (
+	// SiteWallsReport reports the wall (a challenge detected, then failed with reason
+	// "site_wall") and changes nothing.
+	SiteWallsReport SiteWalls = "report"
+	// SiteWallsNewExit gives the session one new exit in the same country and time zone and
+	// loads the page again, when the wall is the first page the session loaded of that site.
+	// The session's IP address changes mid-session.
+	SiteWallsNewExit SiteWalls = "new_exit"
 )
 
 // TakeoverConflict is what clients' commands meet while a person holds a page.
@@ -400,4 +489,13 @@ const (
 	EndReasonProxyAuthFailed     EndReason = "proxy_auth_failed"
 	EndReasonProxyNotAllowed     EndReason = "proxy_not_allowed"
 	EndReasonExtensionLoadFailed EndReason = "extension_load_failed"
+	// EndReasonLoginRunDone ends the session of a login run once the run has said how it went.
+	// The API does not serve logins yet, so no session ends with it.
+	EndReasonLoginRunDone EndReason = "login_run_done"
+	// EndReasonByteCapReached ends a session that carried the ByteCap it was created with.
+	EndReasonByteCapReached EndReason = "byte_cap_reached"
+	// EndReasonSolveManualNotServed ends a session created with SolveManual and a Build that
+	// predates it: it was not started, served no client and is charged nothing. Leave Build
+	// unset, or name the current one.
+	EndReasonSolveManualNotServed EndReason = "solve_manual_not_served"
 )

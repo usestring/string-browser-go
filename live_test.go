@@ -312,7 +312,7 @@ func TestLive(t *testing.T) {
 			t.Errorf("timeline: state %s, %d events", events.State, len(events.Items))
 		}
 		for i, e := range events.Items {
-			tap.complete(t, "TimelineEvent "+e.Type, e, "events", i)
+			tap.complete(t, "TimelineEvent "+string(e.Type), e, "events", i)
 		}
 		if n, err := c.Sessions.Logs.NetworkPage(ctx, s.ID, nil); err != nil || n.State != LogLive {
 			t.Errorf("network log: %v", err)
@@ -432,7 +432,7 @@ func TestLive(t *testing.T) {
 			t.Errorf("timeline of the ended session: %v", err)
 		} else {
 			for i, e := range events.Items {
-				tap.complete(t, "TimelineEvent "+e.Type, e, "events", i)
+				tap.complete(t, "TimelineEvent "+string(e.Type), e, "events", i)
 			}
 		}
 	})
@@ -525,9 +525,7 @@ func TestLive(t *testing.T) {
 			t.Errorf("extensions: %v", err)
 		}
 		fs, err := c.Files.Settings(ctx)
-		if notYetServed(t, "file settings", err) {
-			// printed by notYetServed
-		} else if err != nil {
+		if err != nil {
 			t.Errorf("file settings: %v", err)
 		} else {
 			tap.complete(t, "FilesSettings", fs)
@@ -553,7 +551,7 @@ func TestLive(t *testing.T) {
 				t.Errorf("usage: currency %q, granularity %q, %d sessions", u.Currency, u.Granularity, u.Total.Sessions)
 			}
 		}
-		if _, err := c.Usage.Get(ctx, &UsageParams{Start: day, End: day.AddDate(0, 0, 1), Granularity: UsageByHour, GroupBy: "label:sdk"}); err != nil {
+		if _, err := c.Usage.Get(ctx, &UsageParams{Start: day, End: day.AddDate(0, 0, 1), Granularity: UsageByHour, GroupBy: "labels.sdk"}); err != nil {
 			t.Errorf("hourly usage grouped by a label: %v", err)
 		}
 		if _, err := c.Usage.Alerts.List(ctx); err != nil {

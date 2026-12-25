@@ -1,6 +1,6 @@
 # String Browser for Go
 
-Go client for [String Browser](https://browser.usestring.ai/docs): hosted browser sessions you
+Go client for [String Browser](https://docs.usestring.ai/string-browser): hosted browser sessions you
 drive over the Chrome DevTools Protocol. Requires Go 1.26 or later.
 
 ## Quickstart
@@ -52,32 +52,23 @@ client connects to with no extra headers. The client module depends on the stand
 
 | Task | Call | Guide |
 |---|---|---|
-| Choose proxy, timeout, labels | `Sessions.Create` with `SessionCreateParams` | [Configuration](https://browser.usestring.ai/docs/configuration) |
-| Reconnect to a running session | `KeepAlive: new(true)`, then `sbchromedp.Attach` | [Connect](https://browser.usestring.ai/docs/connect) |
-| Share a live view or hand control to a person | `Sessions.Links.Create`, `Sessions.Handoffs.Create` | [Live view](https://browser.usestring.ai/docs/live-view) |
-| Screenshot, PDF or text of a page in one call | `Screenshot`, `PDF`, `Content` | [Actions](https://browser.usestring.ai/docs/actions) |
-| Pause a session and resume it later | `Sessions.Pause`, `Sessions.Resume` | [Session](https://browser.usestring.ai/docs/session) |
-| Upload a file, save a download | `Sessions.Files.Upload`, `WaitForDownload`, `Download` | [Files](https://browser.usestring.ai/docs/files) |
-| Read network, console and HAR captures | `Sessions.Logs.Network`, `Console`, `HAR` | [Session](https://browser.usestring.ai/docs/session) |
-| Read usage, limits and labels | `Usage.Get`, `Limits.Get`, `Labels.List` | [Usage](https://browser.usestring.ai/docs/usage) |
-| Reuse settings by name | `Presets.Publish`, then `Preset: "name"` | [Presets](https://browser.usestring.ai/docs/presets) |
-| Hand a URL to a tool that takes only a URL | `Sessions.ConnectURL` | [Frameworks](https://browser.usestring.ai/docs/frameworks) |
-| Verify a webhook | `webhook.Unwrap` | [Webhooks](https://browser.usestring.ai/docs/webhooks) |
+| Choose proxy, timeout, labels | `Sessions.Create` with `SessionCreateParams` | [Configuration](https://docs.usestring.ai/string-browser/configuration) |
+| Reconnect to a running session | `KeepAlive: new(true)`, then `sbchromedp.Attach` | [Connect](https://docs.usestring.ai/string-browser/connect) |
+| Share a live view or hand control to a person | `Sessions.Links.Create`, `Sessions.Handoffs.Create` | [Live view](https://docs.usestring.ai/string-browser/live-view) |
+| Screenshot, PDF or text of a page in one call | `Screenshot`, `PDF`, `Content` | [Actions](https://docs.usestring.ai/string-browser/actions) |
+| Pause a session and resume it later | `Sessions.Pause`, `Sessions.Resume` | [Session](https://docs.usestring.ai/string-browser/session) |
+| Upload a file, save a download | `Sessions.Files.Upload`, `WaitForDownload`, `Download` | [Files](https://docs.usestring.ai/string-browser/files) |
+| Keep downloads, push them to your own bucket | `Files.UpdateSettings` with `KeepFor` and `Destination` | [Files](https://docs.usestring.ai/string-browser/files) |
+| Record the whole browser window | `Takeover: new(true)` with `Record`, then `Sessions.Recording.Get` | [Live view](https://docs.usestring.ai/string-browser/live-view) |
+| Read network, console and HAR captures | `Sessions.Logs.Network`, `Console`, `HAR` | [Session](https://docs.usestring.ai/string-browser/session) |
+| Read usage, limits and labels | `Usage.Get`, `Limits.Get`, `Labels.List` | [Usage](https://docs.usestring.ai/string-browser/usage) |
+| Reuse settings by name | `Presets.Publish`, then `Preset: "name"` | [Presets](https://docs.usestring.ai/string-browser/presets) |
+| Hand a URL to a tool that takes only a URL | `Sessions.ConnectURL` | [Frameworks](https://docs.usestring.ai/string-browser/frameworks) |
+| Verify a webhook and read its event (usage alerts, kept files) | `webhook.Unwrap` | [Webhooks](https://docs.usestring.ai/string-browser/webhooks) |
 
 The package docs (`go doc -all github.com/usestring/string-browser-go`) have examples and cover
 errors, pagination, retries and options. The REST reference is at
-https://browser.usestring.ai/docs/api.
-
-## Not yet served
-
-The client has methods for a few things the API does not serve yet. Each calls the API and
-returns its error.
-
-| Call | Status |
-|---|---|
-| `Files.Settings`, `Files.UpdateSettings` | Not yet served: the API answers 404 until this feature is switched on. |
-| `Sessions.Files.List`, `Download` and `DeleteAll` on an ended session (a running session's files work) | Not yet served: the API answers 404 until this feature is switched on. |
-| `Usage.Alerts.Create`, `Update`, `Delete` | Not yet served: the API may refuse this until webhook delivery is switched on. |
+https://docs.usestring.ai/string-browser/api.
 
 An agent that speaks the Model Context Protocol needs no SDK: String Browser serves an MCP
-endpoint at https://browser.usestring.ai/mcp ([guide](https://browser.usestring.ai/docs/mcp)).
+endpoint at https://browser.usestring.ai/mcp ([guide](https://docs.usestring.ai/string-browser/mcp)).

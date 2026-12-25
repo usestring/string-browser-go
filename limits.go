@@ -20,18 +20,22 @@ type Limits struct {
 	CreatesPerMinute *CreateRate `json:"createsPerMinute,omitempty"`
 	// MaxTimeout is the longest SessionCreateParams.Timeout a create takes.
 	MaxTimeout time.Duration `json:"maxTimeout"`
+	// DefaultTimeout is the Timeout a create runs with when it names none and no KeepAlive.
+	DefaultTimeout time.Duration `json:"defaultTimeout"`
 }
 
 func (l *Limits) UnmarshalJSON(b []byte) error {
 	type alias Limits
 	aux := struct {
 		*alias
-		MaxTimeout *durationText `json:"maxTimeout"`
+		MaxTimeout     *durationText `json:"maxTimeout"`
+		DefaultTimeout *durationText `json:"defaultTimeout"`
 	}{alias: (*alias)(l)}
 	if err := json.Unmarshal(b, &aux); err != nil {
 		return err
 	}
 	l.MaxTimeout = deref(fromText(aux.MaxTimeout))
+	l.DefaultTimeout = deref(fromText(aux.DefaultTimeout))
 	return nil
 }
 
@@ -39,8 +43,9 @@ func (l Limits) MarshalJSON() ([]byte, error) {
 	type alias Limits
 	return json.Marshal(struct {
 		alias
-		MaxTimeout *durationText `json:"maxTimeout"`
-	}{alias(l), toText(&l.MaxTimeout)})
+		MaxTimeout     *durationText `json:"maxTimeout"`
+		DefaultTimeout *durationText `json:"defaultTimeout"`
+	}{alias(l), toText(&l.MaxTimeout), toText(&l.DefaultTimeout)})
 }
 
 // Concurrency is the account's limit on sessions live at once and how many count against it

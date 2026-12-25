@@ -255,7 +255,7 @@ func TestLimitsAndLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l.MaxTimeout != 90*time.Minute || l.ConcurrentSessions.Limit != 5 || l.ConcurrentSessions.Used != 2 || l.CreatesPerMinute.Remaining != 58 {
+	if l.MaxTimeout != 90*time.Minute || l.DefaultTimeout != time.Hour || l.ConcurrentSessions.Limit != 5 || l.ConcurrentSessions.Used != 2 || l.CreatesPerMinute.Remaining != 58 {
 		t.Errorf("limits = %+v", l)
 	}
 	labels, err := c.Labels.List(t.Context(), &LabelListParams{Limit: 10})

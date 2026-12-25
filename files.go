@@ -75,9 +75,8 @@ func filesQuery(path string) url.Values {
 	return url.Values{"path": {path}}
 }
 
-// List returns the session's files: uploads and downloads, finished or not.
-//
-// The kept files of an ended session: Not yet served: the API answers 404 until this feature is switched on.
+// List returns the session's files: uploads and downloads, finished or not. An ended session
+// lists the downloads that were kept.
 func (s *FileService) List(ctx context.Context, sessionID string, opts ...RequestOption) ([]*SessionFile, error) {
 	var out struct {
 		Files []*SessionFile `json:"files"`
@@ -126,8 +125,6 @@ func (s *FileService) Delete(ctx context.Context, sessionID, path string, opts .
 // DeleteAll deletes every kept download of an ended session, and clears the list's entries for
 // downloads that were not kept. It works only on an ended session; delete a live session's
 // files one by one with Delete.
-//
-// Not yet served: the API answers 404 until this feature is switched on.
 func (s *FileService) DeleteAll(ctx context.Context, sessionID string, opts ...RequestOption) error {
 	return s.c.do(ctx, &request{
 		method:     http.MethodDelete,
@@ -152,8 +149,6 @@ type DownloadParams struct {
 // Close the reader when done. When the API sends the file's digest with a whole file, the
 // final Read checks it and returns ErrIntegrity on a mismatch; a part is not checked. An ended
 // session's kept download is read from storage the same way.
-//
-// The kept files of an ended session: Not yet served: the API answers 404 until this feature is switched on.
 func (s *FileService) Download(ctx context.Context, sessionID, path string, params *DownloadParams, opts ...RequestOption) (io.ReadCloser, error) {
 	p := deref(params)
 	if p.Offset < 0 || p.Length < 0 {

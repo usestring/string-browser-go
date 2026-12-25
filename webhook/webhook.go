@@ -1,5 +1,6 @@
-// Package webhook verifies and reads the webhooks String Browser sends, such as a usage alert
-// crossing its threshold. It needs the endpoint's signing secret, not an API key.
+// Package webhook verifies and reads the webhooks String Browser sends: a usage alert crossing
+// its threshold, and a session's download being kept, not kept, or pushed to the account's own
+// bucket. It needs the endpoint's signing secret, not an API key.
 //
 // Pass the request body, exactly as received, and its headers to [Unwrap]; switch on the type
 // of the [Event] it returns. The Unwrap example is a complete handler.
@@ -176,10 +177,108 @@ type UsageThresholdReached struct {
 	Spent float64 `json:"spent"`
 }
 
+// The event types of a session's downloads.
+const (
+	TypeFileReady        = "file.ready"
+	TypeFileNotKept      = "file.not_kept"
+	TypeFileExported     = "file.exported"
+	TypeFileExportFailed = "file.export_failed"
+)
+
+// FileReady: a session's download was kept, and can be read after the session ends. It is sent
+// once per download, as soon as it is kept. It carries no link: read the file with
+// Sessions.Files.Download(ctx, SessionID, Path, nil).
+type FileReady struct {
+	EventEnvelope
+	SessionID string `json:"sessionId"`
+	GUID      string `json:"guid"`
+	// Path is the file's path in the session, "downloads/<guid>".
+	Path              string `json:"path"`
+	SuggestedFilename string `json:"suggestedFilename"`
+	// Size is in bytes.
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+	// KeptUntil is when the download stops being kept.
+	KeptUntil time.Time `json:"keptUntil"`
+}
+
+// FileNotKept: a session's download was not kept. The download worked in the session all the
+// same.
+type FileNotKept struct {
+	EventEnvelope
+	SessionID         string `json:"sessionId"`
+	GUID              string `json:"guid"`
+	SuggestedFilename string `json:"suggestedFilename"`
+	// Size is in bytes; for NotKeptIncomplete, the bytes received when the session ended.
+	Size   int64         `json:"size"`
+	Reason NotKeptReason `json:"reason"`
+}
+
+// NotKeptReason is why a download was not kept. The API may add reasons.
+type NotKeptReason string
+
+const (
+	// NotKeptQuota: it would take the account past its quota of kept downloads. Sent when the
+	// download completes.
+	NotKeptQuota NotKeptReason = "quota"
+	// NotKeptIncomplete: it had not finished when the session ended.
+	NotKeptIncomplete NotKeptReason = "incomplete"
+	// NotKeptSessionLimit: it would take the session's kept downloads past their limit.
+	NotKeptSessionLimit NotKeptReason = "session_limit"
+	// NotKeptFailed: its copy to storage did not succeed.
+	NotKeptFailed NotKeptReason = "failed"
+)
+
+// FileExported: a kept download was pushed to the account's destination
+// (stringbrowser.FilesSettings.Destination).
+type FileExported struct {
+	EventEnvelope
+	SessionID         string `json:"sessionId"`
+	GUID              string `json:"guid"`
+	SuggestedFilename string `json:"suggestedFilename"`
+	// Size is in bytes.
+	Size        int64          `json:"size"`
+	SHA256      string         `json:"sha256"`
+	Destination ExportedObject `json:"destination"`
+}
+
+// ExportedObject is where a pushed download is.
+type ExportedObject struct {
+	Kind stringbrowser.DestinationKind `json:"kind"`
+	// Bucket is set for DestinationS3, ContainerURL for DestinationAzure.
+	Bucket       string `json:"bucket,omitempty"`
+	ContainerURL string `json:"containerUrl,omitempty"`
+	// Name is the object's name in the bucket or container.
+	Name string `json:"name"`
+}
+
+// FileExportFailed: a kept download was not pushed to the account's destination within 24
+// hours of being kept. The download is still kept.
+type FileExportFailed struct {
+	EventEnvelope
+	SessionID         string `json:"sessionId"`
+	GUID              string `json:"guid"`
+	SuggestedFilename string `json:"suggestedFilename"`
+	// Size is in bytes.
+	Size int64 `json:"size"`
+	// Reason is the last refusal: the store's HTTP status and error code, that it could not be
+	// reached, or that the destination was never checked ok.
+	Reason string `json:"reason"`
+}
+
 // Unknown is an event type this SDK does not know yet; Data is its payload.
 type Unknown struct {
 	EventEnvelope
 	Data json.RawMessage `json:"data"`
+}
+
+// known makes the event each type this SDK knows is read into.
+var known = map[string]func(EventEnvelope) Event{
+	TypeUsageThresholdReached: func(e EventEnvelope) Event { return &UsageThresholdReached{EventEnvelope: e} },
+	TypeFileReady:             func(e EventEnvelope) Event { return &FileReady{EventEnvelope: e} },
+	TypeFileNotKept:           func(e EventEnvelope) Event { return &FileNotKept{EventEnvelope: e} },
+	TypeFileExported:          func(e EventEnvelope) Event { return &FileExported{EventEnvelope: e} },
+	TypeFileExportFailed:      func(e EventEnvelope) Event { return &FileExportFailed{EventEnvelope: e} },
 }
 
 func decode(id string, body []byte) (Event, error) {
@@ -192,13 +291,15 @@ func decode(id string, body []byte) (Event, error) {
 		return nil, fmt.Errorf("webhook: reading the delivery: %w", err)
 	}
 	env := EventEnvelope{ID: id, Type: wire.Type, CreatedAt: wire.CreatedAt}
-	switch wire.Type {
-	case TypeUsageThresholdReached:
-		ev := &UsageThresholdReached{EventEnvelope: env}
-		if err := json.Unmarshal(wire.Data, ev); err != nil {
-			return nil, fmt.Errorf("webhook: reading %s: %w", wire.Type, err)
-		}
-		return ev, nil
+	newEvent, ok := known[wire.Type]
+	if !ok {
+		return &Unknown{EventEnvelope: env, Data: wire.Data}, nil
 	}
-	return &Unknown{EventEnvelope: env, Data: wire.Data}, nil
+	ev := newEvent(env)
+	if err := json.Unmarshal(wire.Data, ev); err != nil {
+		return nil, fmt.Errorf("webhook: reading %s: %w", wire.Type, err)
+	}
+	// The payload's members are the event's own; the envelope stays as the delivery had it.
+	*ev.Envelope() = env
+	return ev, nil
 }

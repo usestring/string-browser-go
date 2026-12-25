@@ -53,10 +53,13 @@ func (s *SessionService) ConnectURL(params *SessionCreateParams, opts ...Connect
 // checkConnectable refuses settings the URL form has no parameter for.
 func checkConnectable(p *SessionCreateParams) error {
 	if p.Proxy != nil && (p.Proxy.URL != "" || p.Proxy.Type == ProxyCustom) {
-		return errors.New("stringbrowser: ConnectURL takes only a proxy type and country; create the session with Create for a custom proxy")
+		return errors.New("stringbrowser: ConnectURL takes only a proxy type, country, state and city; create the session with Create for a custom proxy")
 	}
-	if p.Build != "" || p.InputPacing != "" {
-		return errors.New("stringbrowser: ConnectURL has no parameter for Build or InputPacing; use Create for those")
+	if p.Proxy != nil && p.Proxy.StrictGeo != nil {
+		return errors.New("stringbrowser: ConnectURL has no parameter for Proxy.StrictGeo; use Create for it")
+	}
+	if p.Build != "" {
+		return errors.New("stringbrowser: ConnectURL has no parameter for Build; use Create for it")
 	}
 	return nil
 }
@@ -95,15 +98,19 @@ func connectQuery(p *SessionCreateParams) (url.Values, error) {
 	if p.Proxy != nil {
 		setString("proxy", string(p.Proxy.Type))
 		setString("country", p.Proxy.Country)
+		setString("state", p.Proxy.State)
+		setString("city", p.Proxy.City)
 	}
 	setString("solve", string(p.Solve))
-	setString("solveWidgets", string(p.SolveWidgets))
+	setString("siteWalls", string(p.SiteWalls))
+	setString("inputPacing", string(p.InputPacing))
 	setString("tier", string(p.Tier))
 	setString("preset", p.Preset)
 	setString("takeoverConflict", string(p.TakeoverConflict))
 	setBool("keepAlive", p.KeepAlive)
 	setBool("takeover", p.Takeover)
 	setBool("record", p.Record)
+	setBool("recordWindow", p.RecordWindow)
 	setBool("webMcp", p.WebMCP)
 	setList("extensions", p.Extensions)
 	if len(p.Capture) > 0 {
@@ -116,9 +123,12 @@ func connectQuery(p *SessionCreateParams) (url.Values, error) {
 		setList("navigation.allow", p.Navigation.Allow)
 		setList("navigation.deny", p.Navigation.Deny)
 	}
+	if p.ByteCap != nil {
+		q.Set("byteCap", strconv.FormatInt(*p.ByteCap, 10))
+	}
 	addLabels(q, p.Labels)
 
-	for name, d := range map[string]*time.Duration{"solveBudget": p.SolveBudget, "timeout": p.Timeout, "queue": p.Queue, "grace": p.Grace} {
+	for name, d := range map[string]*time.Duration{"solveBudget": p.SolveBudget, "timeout": p.Timeout, "queue": p.Queue, "grace": p.Grace, "pauseDelay": p.PauseDelay} {
 		if err := setDuration(name, d); err != nil {
 			return nil, err
 		}

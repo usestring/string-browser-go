@@ -1,5 +1,5 @@
 {
-  "type": "https://browser.usestring.ai/docs/errors#error-concurrency_limit",
+  "type": "https://docs.usestring.ai/string-browser/errors#error-concurrency_limit",
   "title": "Too Many Requests",
   "status": 429,
   "code": "concurrency_limit",

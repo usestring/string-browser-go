@@ -40,7 +40,7 @@ func exampleAPI() http.Handler {
 			if id := r.PathValue("id"); id != exampleSessionID {
 				w.Header().Set("Content-Type", "application/problem+json")
 				w.WriteHeader(http.StatusNotFound)
-				fmt.Fprintf(w, `{"type":"https://browser.usestring.ai/docs/errors#error-not_found","title":"Not Found","status":404,"code":"not_found","detail":"no session %s"}`, id)
+				fmt.Fprintf(w, `{"type":"https://docs.usestring.ai/string-browser/errors#error-not_found","title":"Not Found","status":404,"code":"not_found","detail":"no session %s"}`, id)
 				return
 			}
 			h(w, r)

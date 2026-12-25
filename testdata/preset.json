@@ -5,6 +5,8 @@
     "proxy": {"type": "residential", "country": "DE"},
     "timeout": "15m",
     "idle": "2m",
+    "keepAlive": true,
+    "pauseDelay": "1m",
     "solve": "paid",
     "labels": {"team": "data"}
   },

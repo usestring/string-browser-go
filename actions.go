@@ -77,18 +77,18 @@ type ScreenshotParams struct {
 	// The action's browser is a session, so it takes these of SessionCreateParams' settings,
 	// with the same meaning.
 
-	Build        string            `json:"build,omitempty"`
-	OS           OS                `json:"os,omitempty"`
-	Proxy        *Proxy            `json:"proxy,omitempty"`
-	Solve        SolveMode         `json:"solve,omitempty"`
-	SolveBudget  *time.Duration    `json:"solveBudget,omitempty"`
-	SolveWidgets SolveWidgets      `json:"solveWidgets,omitempty"`
-	Viewport     *Viewport         `json:"viewport,omitempty"`
-	Navigation   *Navigation       `json:"navigation,omitempty"`
-	Labels       map[string]string `json:"labels,omitempty"`
-	Extensions   []string          `json:"extensions,omitempty"`
-	Queue        *time.Duration    `json:"queue,omitempty"`
-	Preset       string            `json:"preset,omitempty"`
+	Build       string            `json:"build,omitempty"`
+	OS          OS                `json:"os,omitempty"`
+	Proxy       *Proxy            `json:"proxy,omitempty"`
+	Solve       SolveMode         `json:"solve,omitempty"`
+	SolveBudget *time.Duration    `json:"solveBudget,omitempty"`
+	SiteWalls   SiteWalls         `json:"siteWalls,omitempty"`
+	Viewport    *Viewport         `json:"viewport,omitempty"`
+	Navigation  *Navigation       `json:"navigation,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Extensions  []string          `json:"extensions,omitempty"`
+	Queue       *time.Duration    `json:"queue,omitempty"`
+	Preset      string            `json:"preset,omitempty"`
 }
 
 func (p ScreenshotParams) MarshalJSON() ([]byte, error) {
@@ -142,18 +142,18 @@ type PDFParams struct {
 	// The action's browser is a session, so it takes these of SessionCreateParams' settings,
 	// with the same meaning.
 
-	Build        string            `json:"build,omitempty"`
-	OS           OS                `json:"os,omitempty"`
-	Proxy        *Proxy            `json:"proxy,omitempty"`
-	Solve        SolveMode         `json:"solve,omitempty"`
-	SolveBudget  *time.Duration    `json:"solveBudget,omitempty"`
-	SolveWidgets SolveWidgets      `json:"solveWidgets,omitempty"`
-	Viewport     *Viewport         `json:"viewport,omitempty"`
-	Navigation   *Navigation       `json:"navigation,omitempty"`
-	Labels       map[string]string `json:"labels,omitempty"`
-	Extensions   []string          `json:"extensions,omitempty"`
-	Queue        *time.Duration    `json:"queue,omitempty"`
-	Preset       string            `json:"preset,omitempty"`
+	Build       string            `json:"build,omitempty"`
+	OS          OS                `json:"os,omitempty"`
+	Proxy       *Proxy            `json:"proxy,omitempty"`
+	Solve       SolveMode         `json:"solve,omitempty"`
+	SolveBudget *time.Duration    `json:"solveBudget,omitempty"`
+	SiteWalls   SiteWalls         `json:"siteWalls,omitempty"`
+	Viewport    *Viewport         `json:"viewport,omitempty"`
+	Navigation  *Navigation       `json:"navigation,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Extensions  []string          `json:"extensions,omitempty"`
+	Queue       *time.Duration    `json:"queue,omitempty"`
+	Preset      string            `json:"preset,omitempty"`
 }
 
 func (p PDFParams) MarshalJSON() ([]byte, error) {
@@ -234,18 +234,18 @@ type ContentParams struct {
 	// The action's browser is a session, so it takes these of SessionCreateParams' settings,
 	// with the same meaning.
 
-	Build        string            `json:"build,omitempty"`
-	OS           OS                `json:"os,omitempty"`
-	Proxy        *Proxy            `json:"proxy,omitempty"`
-	Solve        SolveMode         `json:"solve,omitempty"`
-	SolveBudget  *time.Duration    `json:"solveBudget,omitempty"`
-	SolveWidgets SolveWidgets      `json:"solveWidgets,omitempty"`
-	Viewport     *Viewport         `json:"viewport,omitempty"`
-	Navigation   *Navigation       `json:"navigation,omitempty"`
-	Labels       map[string]string `json:"labels,omitempty"`
-	Extensions   []string          `json:"extensions,omitempty"`
-	Queue        *time.Duration    `json:"queue,omitempty"`
-	Preset       string            `json:"preset,omitempty"`
+	Build       string            `json:"build,omitempty"`
+	OS          OS                `json:"os,omitempty"`
+	Proxy       *Proxy            `json:"proxy,omitempty"`
+	Solve       SolveMode         `json:"solve,omitempty"`
+	SolveBudget *time.Duration    `json:"solveBudget,omitempty"`
+	SiteWalls   SiteWalls         `json:"siteWalls,omitempty"`
+	Viewport    *Viewport         `json:"viewport,omitempty"`
+	Navigation  *Navigation       `json:"navigation,omitempty"`
+	Labels      map[string]string `json:"labels,omitempty"`
+	Extensions  []string          `json:"extensions,omitempty"`
+	Queue       *time.Duration    `json:"queue,omitempty"`
+	Preset      string            `json:"preset,omitempty"`
 }
 
 func (p ContentParams) MarshalJSON() ([]byte, error) {

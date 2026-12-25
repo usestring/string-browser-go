@@ -36,10 +36,13 @@ type LogPage[T any] struct {
 	Bytes int64
 	// Dropped counts entries not kept: malformed, or past a bound.
 	Dropped int64
-	// Ended names the bound that stopped a capture before its session ended; empty when none
-	// did.
+	// Ended names the bound that stopped a capture before its session ended, or that left
+	// events out of a session's log; empty when none did.
 	Ended LogBound
-	Items []T
+	// FramesEnded names the bound that left pictures out of a session's log, LogBoundFrames
+	// or LogBoundBytes; empty when none did.
+	FramesEnded LogBound
+	Items       []T
 	// NextCursor reads on. It is empty once an ended session's log is all read; a live
 	// session's last page has one, to ask again later.
 	NextCursor string
@@ -56,27 +59,33 @@ const (
 	LogUnavailable LogState = "unavailable"
 )
 
-// LogBound is a bound that stops a capture early.
+// LogBound is a bound that stops a capture early or leaves part of a session's log out.
 type LogBound string
 
 const (
 	// LogBoundEntries is the capture's entry count.
 	LogBoundEntries LogBound = "entries"
-	// LogBoundBytes is the capture's size.
+	// LogBoundEvents is the session log's event count.
+	LogBoundEvents LogBound = "events"
+	// LogBoundFrames is the session log's picture count.
+	LogBoundFrames LogBound = "frames"
+	// LogBoundBytes is the size of the capture, or of the log's events or pictures.
 	LogBoundBytes LogBound = "bytes"
 	// LogBoundHostBudget is the host's ceiling shared by every session's captures.
 	LogBoundHostBudget LogBound = "host_budget"
 )
 
 type logWire[T any] struct {
-	State      LogState `json:"state"`
-	Total      int64    `json:"total"`
-	Bytes      int64    `json:"bytes"`
-	Dropped    int64    `json:"dropped"`
-	Ended      LogBound `json:"ended"`
-	Entries    []T      `json:"entries"`
-	Events     []T      `json:"events"`
-	NextCursor *string  `json:"nextCursor"`
+	State   LogState `json:"state"`
+	Total   int64    `json:"total"`
+	Bytes   int64    `json:"bytes"`
+	Dropped int64    `json:"dropped"`
+	Ended   LogBound `json:"ended"`
+	// FramesEnded is on a session's log only.
+	FramesEnded LogBound `json:"framesEnded"`
+	Entries     []T      `json:"entries"`
+	Events      []T      `json:"events"`
+	NextCursor  *string  `json:"nextCursor"`
 }
 
 func (w *logWire[T]) page() *LogPage[T] {
@@ -84,7 +93,7 @@ func (w *logWire[T]) page() *LogPage[T] {
 	if items == nil {
 		items = w.Events
 	}
-	return &LogPage[T]{State: w.State, Total: w.Total, Bytes: w.Bytes, Dropped: w.Dropped, Ended: w.Ended, Items: items, NextCursor: deref(w.NextCursor)}
+	return &LogPage[T]{State: w.State, Total: w.Total, Bytes: w.Bytes, Dropped: w.Dropped, Ended: w.Ended, FramesEnded: w.FramesEnded, Items: items, NextCursor: deref(w.NextCursor)}
 }
 
 func logPage[T any](ctx context.Context, c *Client, path string, p LogParams, opts []RequestOption) (*LogPage[T], error) {
@@ -140,44 +149,137 @@ func logAll[T any](ctx context.Context, c *Client, path string, params *LogParam
 
 // TimelineEvent is one entry of a session's timeline. Which fields are set depends on Type.
 type TimelineEvent struct {
-	// Type is "navigated", "tab_opened", "challenge_detected", "frame" and so on.
-	Type string    `json:"type"`
-	At   time.Time `json:"at"`
-	// FrameURL, Width and Height describe a "frame": a picture of the screen, read with Frame.
-	FrameURL    string `json:"frameUrl,omitempty"`
-	Width       int    `json:"width,omitempty"`
-	Height      int    `json:"height,omitempty"`
-	TargetID    string `json:"targetId,omitempty"`
-	OpenerID    string `json:"openerId,omitempty"`
-	URL         string `json:"url,omitempty"`
-	Host        string `json:"host,omitempty"`
-	Method      string `json:"method,omitempty"`
-	Code        string `json:"code,omitempty"`
-	Reason      string `json:"reason,omitempty"`
-	DeniedBy    string `json:"deniedBy,omitempty"`
-	Port        int    `json:"port,omitempty"`
-	Rule        string `json:"rule,omitempty"`
-	Count       int    `json:"count,omitempty"`
-	ChallengeID string `json:"challengeId,omitempty"`
-	// From and To are the exit before and after an "exit_changed", or a proxy rule's exit
-	// before and after a "proxy_rule_exit".
+	Type TimelineEventType `json:"type"`
+	At   time.Time         `json:"at"`
+	// FrameURL, Width and Height describe a TimelineFrame: a picture of the screen, read with
+	// Frame.
+	FrameURL string `json:"frameUrl,omitempty"`
+	Width    int    `json:"width,omitempty"`
+	Height   int    `json:"height,omitempty"`
+	TargetID string `json:"targetId,omitempty"`
+	OpenerID string `json:"openerId,omitempty"`
+	URL      string `json:"url,omitempty"`
+	Host     string `json:"host,omitempty"`
+	Method   string `json:"method,omitempty"`
+	Code     string `json:"code,omitempty"`
+	Reason   string `json:"reason,omitempty"`
+	// DeniedBy is whose rule blocked a TimelineNavigationBlocked.
+	DeniedBy    DeniedBy `json:"deniedBy,omitempty"`
+	Port        int      `json:"port,omitempty"`
+	Rule        string   `json:"rule,omitempty"`
+	Count       int      `json:"count,omitempty"`
+	ChallengeID string   `json:"challengeId,omitempty"`
+	// From and To are the exit before and after a TimelineExitChanged, or a proxy rule's exit
+	// before and after a TimelineProxyRuleExit.
 	From *TimelineExit `json:"from,omitempty"`
 	To   *TimelineExit `json:"to,omitempty"`
-	// Outcome is what happened to a proxy rule's exit on a "proxy_rule_exit": "bound",
-	// "changed" or "lost".
-	Outcome string `json:"outcome,omitempty"`
-	// FrameID, Origin, ToolName, Status and Duration describe a "tool_called": a call to a
-	// tool a page published (SessionCreateParams.WebMCP). The call's input and output are
+	// Cause is why the exit changed, on a TimelineExitChanged. The API may add causes: treat
+	// one you do not know as a change for another reason.
+	Cause ExitChangeCause `json:"cause,omitempty"`
+	// TimezoneMismatch is true on a TimelineExitChanged whose new exit is outside the time
+	// zone the session's browser presents, which the browser keeps for its life.
+	TimezoneMismatch bool `json:"timezoneMismatch,omitempty"`
+	// Outcome is what happened to a proxy rule's exit, on a TimelineProxyRuleExit.
+	Outcome ProxyRuleOutcome `json:"outcome,omitempty"`
+	// Site and ProxyType describe a TimelineProxyRouted: the site whose connection left through
+	// the session's residential exit for the first time in the session, and the proxy type it
+	// left through.
+	Site      string    `json:"site,omitempty"`
+	ProxyType ProxyType `json:"proxyType,omitempty"`
+	// FrameID, Origin, ToolName, Status and Duration describe a TimelineToolCalled: a call to
+	// a tool a page published (SessionCreateParams.WebMCP). The call's input and output are
 	// never kept.
 	FrameID  string `json:"frameId,omitempty"`
 	Origin   string `json:"origin,omitempty"`
 	ToolName string `json:"toolName,omitempty"`
-	// Status is how the call ended: "completed", "canceled", "error", or why the page never
-	// answered, such as "page_unloaded".
-	Status string `json:"status,omitempty"`
+	// Status is how the call ended, or why the page never answered.
+	Status ToolCallStatus `json:"status,omitempty"`
 	// Duration is from the call to its end; the API sends it in milliseconds.
 	Duration time.Duration `json:"durationMs,omitempty"`
 }
+
+// TimelineEventType is what a timeline entry records. The API may add types.
+type TimelineEventType string
+
+const (
+	TimelineCreated              TimelineEventType = "created"
+	TimelineEnded                TimelineEventType = "ended"
+	TimelineNavigationRequested  TimelineEventType = "navigation_requested"
+	TimelineNavigated            TimelineEventType = "navigated"
+	TimelineNavigationBlocked    TimelineEventType = "navigation_blocked"
+	TimelineCommandBlocked       TimelineEventType = "command_blocked"
+	TimelineTakeoverInputRefused TimelineEventType = "takeover_input_refused"
+	TimelineTabOpened            TimelineEventType = "tab_opened"
+	TimelineTabClosed            TimelineEventType = "tab_closed"
+	TimelineTabCrashed           TimelineEventType = "tab_crashed"
+	TimelineChallengeDetected    TimelineEventType = "challenge_detected"
+	TimelineChallengeSolved      TimelineEventType = "challenge_solved"
+	TimelineChallengePassed      TimelineEventType = "challenge_passed"
+	TimelineChallengeFailed      TimelineEventType = "challenge_failed"
+	// TimelineKeySpendCapReached is the session's key reaching its spend cap.
+	TimelineKeySpendCapReached TimelineEventType = "key_spend_cap_reached"
+	// TimelineExitChanged is the session's exit changing: From, To, Cause, TimezoneMismatch.
+	TimelineExitChanged TimelineEventType = "exit_changed"
+	// TimelineProxyRuleExit is a proxy rule's exit being set up, moved or lost.
+	TimelineProxyRuleExit TimelineEventType = "proxy_rule_exit"
+	// TimelineProxyRouted is a site's first connection of the session leaving through its
+	// residential exit: Site, ProxyType.
+	TimelineProxyRouted TimelineEventType = "proxy_routed"
+	TimelineToolCalled  TimelineEventType = "tool_called"
+	// TimelineFrame is a picture of the screen.
+	TimelineFrame TimelineEventType = "frame"
+)
+
+// DeniedBy is whose rule blocked a navigation.
+type DeniedBy string
+
+const (
+	// DeniedByNavigation is the session's own Navigation rules.
+	DeniedByNavigation DeniedBy = "navigation"
+	// DeniedByPolicy is String Browser's policy.
+	DeniedByPolicy DeniedBy = "policy"
+)
+
+// ExitChangeCause is why a session's exit changed.
+type ExitChangeCause string
+
+const (
+	// ExitChangeDead is an exit that stopped working.
+	ExitChangeDead ExitChangeCause = "dead"
+	// ExitChangeMoved is an exit whose address moved under the session.
+	ExitChangeMoved ExitChangeCause = "moved"
+	// ExitChangeSiteWall is a new exit given because a site answered with its bot wall, on a
+	// session created with SiteWallsNewExit.
+	ExitChangeSiteWall ExitChangeCause = "site_wall"
+)
+
+// ProxyRuleOutcome is what happened to a proxy rule's exit.
+type ProxyRuleOutcome string
+
+const (
+	// ProxyRuleBound is the exit set up, on the first connection that needed it or again
+	// after a loss.
+	ProxyRuleBound ProxyRuleOutcome = "bound"
+	// ProxyRuleChanged is the exit moved after it stopped working.
+	ProxyRuleChanged ProxyRuleOutcome = "changed"
+	// ProxyRuleLost is no exit found: the rule's hosts fail until one is.
+	ProxyRuleLost ProxyRuleOutcome = "lost"
+)
+
+// ToolCallStatus is how a call to a page's tool ended.
+type ToolCallStatus string
+
+const (
+	ToolCallCompleted ToolCallStatus = "completed"
+	ToolCallCanceled  ToolCallStatus = "canceled"
+	ToolCallError     ToolCallStatus = "error"
+	// The rest are why the page never answered.
+	ToolCallAwaitingSubmission ToolCallStatus = "awaiting_submission"
+	ToolCallPageUnloaded       ToolCallStatus = "page_unloaded"
+	ToolCallTargetClosed       ToolCallStatus = "target_closed"
+	ToolCallTargetCrashed      ToolCallStatus = "target_crashed"
+	ToolCallSessionEnded       ToolCallStatus = "session_ended"
+)
 
 func (e *TimelineEvent) UnmarshalJSON(b []byte) error {
 	type alias TimelineEvent
@@ -273,10 +375,9 @@ type CaptureHeader struct {
 
 // ConsoleEntry is one console message or uncaught exception.
 type ConsoleEntry struct {
-	N  int64     `json:"n"`
-	At time.Time `json:"at"`
-	// Kind is "console" or "exception".
-	Kind string `json:"kind"`
+	N    int64       `json:"n"`
+	At   time.Time   `json:"at"`
+	Kind ConsoleKind `json:"kind"`
 	// Level is the console call ("log", "error", "warning", ...); empty for an exception.
 	Level     string       `json:"level,omitempty"`
 	Text      string       `json:"text"`
@@ -287,6 +388,16 @@ type ConsoleEntry struct {
 	Stack     []StackFrame `json:"stack,omitempty"`
 	Truncated bool         `json:"truncated,omitempty"`
 }
+
+// ConsoleKind is what a console capture's entry is.
+type ConsoleKind string
+
+const (
+	// ConsoleMessage is a console call, such as console.log.
+	ConsoleMessage ConsoleKind = "console"
+	// ConsoleException is an uncaught exception.
+	ConsoleException ConsoleKind = "exception"
+)
 
 // StackFrame is one frame of an exception's stack.
 type StackFrame struct {

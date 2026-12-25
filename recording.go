@@ -10,7 +10,8 @@ import (
 // RecordingService starts, pauses and reads a session's recording.
 type RecordingService struct{ c *Client }
 
-// SessionRecording is a session's recording: one HLS playlist per tab.
+// SessionRecording is a session's recording: one HLS playlist per tab, and one of the whole
+// browser window when the session records it.
 type SessionRecording struct {
 	// StartedAt is when the recording started, the zero of every time in a replay.
 	StartedAt time.Time `json:"startedAt"`
@@ -22,6 +23,10 @@ type SessionRecording struct {
 	Recorded time.Duration  `json:"recordedMs"`
 	State    RecordingState `json:"state"`
 	Tabs     []RecordingTab `json:"tabs"`
+	// Window is the track of the whole browser window, of a session created with Takeover and
+	// RecordWindow. It is nil for any other recording, and until the track has its first
+	// segment; with it and no tab's playlist yet, Tabs is empty.
+	Window *RecordingWindow `json:"window,omitempty"`
 	// Manifest is a signed read-only link to the tab manifest.
 	Manifest string `json:"manifest"`
 	// ExpiresAt is when the signed links stop working; Get again for fresh ones.
@@ -65,11 +70,23 @@ const (
 
 // RecordingTab is one tab's recording.
 type RecordingTab struct {
-	TargetID string    `json:"targetId"`
-	Start    time.Time `json:"start"`
+	TargetID string `json:"targetId"`
+	// Title is the title of the first page the tab recorded.
+	Title string    `json:"title"`
+	Start time.Time `json:"start"`
 	// End is nil while the tab still records.
 	End *time.Time `json:"end"`
 	// Playlist is the tab's HLS media playlist, a signed link any player can open.
+	Playlist string `json:"playlist"`
+}
+
+// RecordingWindow is the recording of the whole browser window: tab strip, address bar, page,
+// and the dialogs and popups over it.
+type RecordingWindow struct {
+	Start time.Time `json:"start"`
+	// End is nil while the window still records.
+	End *time.Time `json:"end"`
+	// Playlist is the window's HLS media playlist, a signed link any player can open.
 	Playlist string `json:"playlist"`
 }
 
