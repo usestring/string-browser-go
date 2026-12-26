@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4.0
+
+To upgrade from 0.3.0: rename `InputPacing` to `Humanize` wherever you set it. The API refuses `inputPacing`, so 0.3.0 code that sets it has its creates and connect URLs refused.
+
+Changes that need a change in your code:
+
+- `SessionCreateParams.InputPacing` is renamed `Humanize`, and its type and constants with it: `Humanize`, `HumanizeOff`, `HumanizePace` and `HumanizeFull`. The API renamed the option `inputPacing` to `humanize` and refuses the old name, so code built on an earlier version that sets it has its creates and connect URLs refused. The values, the default and what each value does are unchanged. A preset version published with the old name keeps working, and its config reads back with `humanize`. The option is not the `Humanize` CDP methods, which a client can call whatever it says.
+
+Changes in how the API behaves, with the release that renames `inputPacing`, with no change to a type:
+
+- A session created with no `Solve` is a `SolvePaid` session once the organization has made its first payment, where it was a `SolveFree` one: a challenge that needs a paid solve is solved and billed, where it was left unsolved at no charge. `Session.Solve` reports the value in force. Set `SolveFree` to keep a session from buying solves. Nothing changes for an organization whose paid solves are not unlocked, or for one with zero data retention. The same holds for `Sessions.ConnectURL`, `Screenshot`, `PDF` and `Content`.
+
+New:
+
+- Sessions: `SessionCreateParams.Size` (`SizeStandard`, `SizeLarge`) is the size of the machine the browser runs on, `SizeStandard` when unset: today 2 vCPUs for `SizeStandard` and 4 for `SizeLarge`, and what a size holds may change without a change to the API. An hour on `SizeLarge` is billed at twice the plan's browser hour; paused time, traffic and solves cost the same at either size. `Sessions.ConnectURL` and a preset take it too, and `Session.Size` is the size a session runs on, always set. The API refuses `SizeLarge` on the Free plan with 403 and `CodeNotInPlan`, and where it is not served with 400 and `CodeInvalidRequest`; any other value is 400 and `CodeInvalidRequest`. `Field` is `"/size"` each time. `Screenshot`, `PDF` and `Content` take `Size` at `SizeStandard` only: `SizeLarge` there, or in their preset, is refused with 400, `CodeUnsupportedCombination` and `Field` `"/size"`.
+
 ## 0.3.0
 
 To upgrade from 0.2.0: remove every `SolveWidgets` setting and use `Solve`, with `SolveManual` where you set `SolveWidgetsOnRequest`. The API refuses `solveWidgets`, so 0.2.0 code that sets it has its creates refused.

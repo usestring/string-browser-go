@@ -103,8 +103,9 @@ func connectQuery(p *SessionCreateParams) (url.Values, error) {
 	}
 	setString("solve", string(p.Solve))
 	setString("siteWalls", string(p.SiteWalls))
-	setString("inputPacing", string(p.InputPacing))
+	setString("humanize", string(p.Humanize))
 	setString("tier", string(p.Tier))
+	setString("size", string(p.Size))
 	setString("preset", p.Preset)
 	setString("takeoverConflict", string(p.TakeoverConflict))
 	setBool("keepAlive", p.KeepAlive)

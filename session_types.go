@@ -12,6 +12,11 @@ type SessionCreateParams struct {
 
 	// Tier is the CPU tier, TierShared by default. TierPriority is not served yet.
 	Tier Tier `json:"tier,omitempty"`
+	// Size is the size of the machine the browser runs on, SizeStandard by default. An hour on
+	// SizeLarge is billed at twice the plan's browser hour. The API refuses SizeLarge on the
+	// Free plan with 403, CodeNotInPlan and Field "/size", and where it is not served with
+	// 400, CodeInvalidRequest and Field "/size".
+	Size Size `json:"size,omitempty"`
 	// Proxy is the session's egress, String's datacenter proxy in the region's country by
 	// default.
 	Proxy *Proxy `json:"proxy,omitempty"`
@@ -36,7 +41,9 @@ type SessionCreateParams struct {
 	// Takeover has a window: unset, it is on with Takeover and off without; new(false) turns it
 	// off. It starts no recording, and a session's details do not echo it.
 	RecordWindow *bool `json:"recordWindow,omitempty"`
-	// Solve is which challenges String solves in the tab, SolveFree by default.
+	// Solve is which challenges String solves in the tab. Left unset, the API chooses: SolvePaid
+	// once the organization has made its first payment, and SolveFree before that and for an
+	// organization with zero data retention. Set SolveFree to keep a session from buying solves.
 	Solve SolveMode `json:"solve,omitempty"`
 
 	// Advanced settings.
@@ -49,9 +56,10 @@ type SessionCreateParams struct {
 	// Field "/build".
 	Build    string    `json:"build,omitempty"`
 	Viewport *Viewport `json:"viewport,omitempty"`
-	// InputPacing humanizes the client's plain mouse and key events, so a stock click needs no
-	// humanizing of its own. InputPacingOff by default.
-	InputPacing InputPacing `json:"inputPacing,omitempty"`
+	// Humanize humanizes the client's plain mouse and key events, so a stock click needs no
+	// humanizing of its own. HumanizeOff by default. It is not the Humanize CDP methods,
+	// which a client can call whatever this says.
+	Humanize Humanize `json:"humanize,omitempty"`
 	// SolveBudget is the budget per solve, 5s to 45s (35s by default).
 	SolveBudget *time.Duration `json:"solveBudget,omitempty"`
 	// SiteWalls is what the session does when a site answers a page with its own bot wall,
@@ -216,7 +224,9 @@ type Session struct {
 	KeepAlive bool          `json:"keepAlive,omitempty"`
 	// PauseDelay is the pause delay a KeepAlive session runs with, the default filled in. Zero
 	// on a session without KeepAlive and on one whose plan's sessions do not pause.
-	PauseDelay  time.Duration `json:"pauseDelay,omitempty"`
+	PauseDelay time.Duration `json:"pauseDelay,omitempty"`
+	// Size is the size the session runs on, the default filled in.
+	Size        Size          `json:"size,omitempty"`
 	Takeover    bool          `json:"takeover,omitempty"`
 	Solve       SolveMode     `json:"solve,omitempty"`
 	SolveBudget time.Duration `json:"solveBudget,omitempty"`
@@ -365,6 +375,18 @@ const (
 	TierPriority Tier = "priority"
 )
 
+// Size is the size of the machine a session's browser runs on. What a size holds may change
+// without a change to the API: today SizeStandard has 2 vCPUs and SizeLarge has 4.
+type Size string
+
+const (
+	// SizeStandard is the default.
+	SizeStandard Size = "standard"
+	// SizeLarge is billed at twice the plan's browser hour for the time the session runs.
+	// Paused time, traffic and solves cost the same at either size.
+	SizeLarge Size = "large"
+)
+
 // ProxyType is the kind of egress.
 type ProxyType string
 
@@ -405,16 +427,16 @@ const (
 	SolveOff SolveMode = "off"
 )
 
-// InputPacing is how much the client's plain Input.* mouse and key events are humanized.
-type InputPacing string
+// Humanize is how much the client's plain Input.* mouse and key events are humanized.
+type Humanize string
 
 const (
-	InputPacingOff InputPacing = "off"
-	// InputPacingPace times presses, releases and keys as a person's, in the client's order
+	HumanizeOff Humanize = "off"
+	// HumanizePace times presses, releases and keys as a person's, in the client's order
 	// and at its coordinates.
-	InputPacingPace InputPacing = "pace"
-	// InputPacingFull is InputPacingPace plus the mouse path a hand would take to each point.
-	InputPacingFull InputPacing = "full"
+	HumanizePace Humanize = "pace"
+	// HumanizeFull is HumanizePace plus the mouse path a hand would take to each point.
+	HumanizeFull Humanize = "full"
 )
 
 // SiteWalls is what a session does when a site answers a page with its own bot wall: a page

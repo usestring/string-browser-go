@@ -10,7 +10,7 @@ import (
 )
 
 // Version is this SDK's version, sent in the User-Agent header.
-const Version = "0.3.0"
+const Version = "0.4.0"
 
 // DefaultBaseURL is the API's address.
 const DefaultBaseURL = "https://browser.usestring.ai/v1"

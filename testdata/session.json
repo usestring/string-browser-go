@@ -25,6 +25,7 @@
   "idle": "off",
   "keepAlive": true,
   "pauseDelay": "5m",
+  "size": "large",
   "takeover": true,
   "proxy": {"type": "residential", "country": "US"},
   "solve": "free",

@@ -25,6 +25,7 @@ func TestCreateSendsTheAPIsForm(t *testing.T) {
 		Queue:       new(time.Duration(0)),
 		KeepAlive:   new(true),
 		PauseDelay:  new(5 * time.Minute),
+		Size:        SizeLarge,
 		Idle:        IdleOff,
 		ByteCap:     new(int64(500_000_000)),
 		Proxy:       &Proxy{Type: ProxyResidential, Country: "US", State: "CA", City: "Fresno"},
@@ -44,6 +45,7 @@ func TestCreateSendsTheAPIsForm(t *testing.T) {
 		"queue":       "0s",
 		"keepAlive":   true,
 		"pauseDelay":  "5m",
+		"size":        "large",
 		"idle":        "off",
 		"byteCap":     float64(500_000_000),
 		"proxy":       map[string]any{"type": "residential", "country": "US", "state": "CA", "city": "Fresno"},
@@ -67,6 +69,9 @@ func TestCreateSendsTheAPIsForm(t *testing.T) {
 	}
 	if !s.KeepAlive || s.PauseDelay != 5*time.Minute {
 		t.Errorf("keepAlive %v, pause delay %s", s.KeepAlive, s.PauseDelay)
+	}
+	if s.Size != SizeLarge {
+		t.Errorf("size = %q", s.Size)
 	}
 }
 
@@ -245,6 +250,7 @@ func TestConnectURL(t *testing.T) {
 		Idle:       IdleOff,
 		KeepAlive:  new(true),
 		PauseDelay: new(5 * time.Minute),
+		Size:       SizeLarge,
 		ByteCap:    new(int64(500_000_000)),
 		Extensions: []string{"ext_a", "ext_b"},
 	}, IncludeKey())
@@ -256,7 +262,7 @@ func TestConnectURL(t *testing.T) {
 		t.Errorf("url = %s", u)
 	}
 	q := parsed.Query()
-	for k, want := range map[string]string{"key": testKey, "os": "macos", "proxy": "residential", "country": "DE", "timeout": "10m", "idle": "off", "keepAlive": "true", "pauseDelay": "5m", "byteCap": "500000000", "extensions": "ext_a,ext_b"} {
+	for k, want := range map[string]string{"key": testKey, "os": "macos", "proxy": "residential", "country": "DE", "timeout": "10m", "idle": "off", "keepAlive": "true", "pauseDelay": "5m", "size": "large", "byteCap": "500000000", "extensions": "ext_a,ext_b"} {
 		if q.Get(k) != want {
 			t.Errorf("%s = %q, want %q", k, q.Get(k), want)
 		}

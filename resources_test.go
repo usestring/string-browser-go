@@ -384,12 +384,15 @@ func TestPresetConfigRoundTrips(t *testing.T) {
 	f.handle("PUT /v1/presets/{name}", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 201, fixture(t, "preset.json"))
 	})
-	p, err := c.Presets.Publish(context.Background(), "scraper", &SessionCreateParams{Timeout: new(15 * time.Minute), Solve: SolvePaid, KeepAlive: new(true), PauseDelay: new(time.Minute)})
+	p, err := c.Presets.Publish(context.Background(), "scraper", &SessionCreateParams{Timeout: new(15 * time.Minute), Solve: SolvePaid, KeepAlive: new(true), PauseDelay: new(time.Minute), Size: SizeLarge})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(f.last().Body); got != `{"config":{"keepAlive":true,"solve":"paid","timeout":"15m","pauseDelay":"1m"}}` {
+	if got := string(f.last().Body); got != `{"config":{"size":"large","keepAlive":true,"solve":"paid","timeout":"15m","pauseDelay":"1m"}}` {
 		t.Errorf("body = %s", got)
+	}
+	if p.Config.Size != SizeLarge {
+		t.Errorf("preset size = %q", p.Config.Size)
 	}
 	if p.Config.PauseDelay == nil || *p.Config.PauseDelay != time.Minute {
 		t.Errorf("preset pause delay = %v", p.Config.PauseDelay)

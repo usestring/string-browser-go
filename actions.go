@@ -89,6 +89,9 @@ type ScreenshotParams struct {
 	Extensions  []string          `json:"extensions,omitempty"`
 	Queue       *time.Duration    `json:"queue,omitempty"`
 	Preset      string            `json:"preset,omitempty"`
+	// Size is SizeStandard only. The API refuses SizeLarge on a quick action, set here or by
+	// the preset, with 400, CodeUnsupportedCombination and Field "/size".
+	Size Size `json:"size,omitempty"`
 }
 
 func (p ScreenshotParams) MarshalJSON() ([]byte, error) {
@@ -154,6 +157,9 @@ type PDFParams struct {
 	Extensions  []string          `json:"extensions,omitempty"`
 	Queue       *time.Duration    `json:"queue,omitempty"`
 	Preset      string            `json:"preset,omitempty"`
+	// Size is SizeStandard only. The API refuses SizeLarge on a quick action, set here or by
+	// the preset, with 400, CodeUnsupportedCombination and Field "/size".
+	Size Size `json:"size,omitempty"`
 }
 
 func (p PDFParams) MarshalJSON() ([]byte, error) {
@@ -246,6 +252,9 @@ type ContentParams struct {
 	Extensions  []string          `json:"extensions,omitempty"`
 	Queue       *time.Duration    `json:"queue,omitempty"`
 	Preset      string            `json:"preset,omitempty"`
+	// Size is SizeStandard only. The API refuses SizeLarge on a quick action, set here or by
+	// the preset, with 400, CodeUnsupportedCombination and Field "/size".
+	Size Size `json:"size,omitempty"`
 }
 
 func (p ContentParams) MarshalJSON() ([]byte, error) {
