@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+To upgrade from 0.4.0: nothing to change. Every addition is optional.
+
+With the String Browser release that serves macOS:
+
+- `OSMacOS` is served. Set `OS: OSMacOS` on `SessionCreateParams` (a create, `Sessions.ConnectURL` and a preset's config) or on `ScreenshotParams`, `PDFParams` and `ContentParams` for a session whose browser presents macOS. Unset, a session is `OSWindows`, as before, so nothing changes for code that does not set it. No type changed: the fields and constants were already there, and the comments on `OS` and `OSMacOS` no longer say that `OSMacOS` is not served.
+- How the API refuses `OS`, each with `Field` `"/os"`: any other value gets 400 with `CodeInvalidRequest`; `OSMacOS` with `Proxy.State` or `Proxy.City` gets 400 with `CodeUnsupportedCombination`; and a create that names a profile made for the other OS gets 409 with `CodeProfileOSMismatch` (this SDK does not create profiles or start a session from one yet).
+- `Session.OS` is the operating system the session's browser presents, on a create's answer, `Sessions.Get` and each session of `Sessions.List`, so a create that named none can read which it was given. It is empty only for a session with none recorded.
+
 ## 0.4.0
 
 To upgrade from 0.3.0: rename `InputPacing` to `Humanize` wherever you set it. The API refuses `inputPacing`, so 0.3.0 code that sets it has its creates and connect URLs refused.

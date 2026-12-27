@@ -21,7 +21,7 @@ type SessionCreateParams struct {
 	// default.
 	Proxy *Proxy `json:"proxy,omitempty"`
 	// OS is the operating system the browser presents, OSWindows by default. See OS for the
-	// values the API accepts.
+	// values and how the API refuses one.
 	OS OS `json:"os,omitempty"`
 	// Timeout is the session's life, 10s to 72h within the plan's maximum. With KeepAlive it is
 	// 24h by default and at most.
@@ -226,7 +226,11 @@ type Session struct {
 	// on a session without KeepAlive and on one whose plan's sessions do not pause.
 	PauseDelay time.Duration `json:"pauseDelay,omitempty"`
 	// Size is the size the session runs on, the default filled in.
-	Size        Size          `json:"size,omitempty"`
+	Size Size `json:"size,omitempty"`
+	// OS is the operating system the session's browser presents: the create's, or the default
+	// where the create named none, so a create that named none can read which it was given.
+	// Empty only for a session with none recorded.
+	OS          OS            `json:"os,omitempty"`
 	Takeover    bool          `json:"takeover,omitempty"`
 	Solve       SolveMode     `json:"solve,omitempty"`
 	SolveBudget time.Duration `json:"solveBudget,omitempty"`
@@ -399,14 +403,15 @@ const (
 	ProxyDirect ProxyType = "direct"
 )
 
-// OS is the operating system a session's browser presents. The API accepts only the values it
-// serves, and refuses any other with 400, CodeInvalidRequest and Field "/os".
+// OS is the operating system a session's browser presents: OSWindows or OSMacOS. Unset, a
+// session is OSWindows. The API refuses any other value with 400, CodeInvalidRequest and Field
+// "/os".
 type OS string
 
 const (
 	OSWindows OS = "windows"
-	// OSMacOS is not served in production yet: a create that sends it is refused with 400,
-	// CodeInvalidRequest and Field "/os".
+	// OSMacOS cannot pick its exit by place: with Proxy.State or Proxy.City the API refuses it
+	// with 400, CodeUnsupportedCombination and Field "/os".
 	OSMacOS OS = "macos"
 )
 

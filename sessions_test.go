@@ -13,6 +13,121 @@ import (
 	"time"
 )
 
+// TestOSIsSentWhereverASessionIsMade: a create, a preset and each quick action send the OS the
+// caller names, and send none when it is unset, so the API's default stands.
+func TestOSIsSentWhereverASessionIsMade(t *testing.T) {
+	f, c := newFake(t)
+	f.handle("POST /v1/sessions", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 201, fixture(t, "session.json"))
+	})
+	f.handle("PUT /v1/presets/{name}", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 201, []byte(`{"name":"mac","version":1,"config":{"os":"macos"},"createdAt":"2026-12-05T16:00:00Z"}`))
+	})
+	for _, route := range []string{"screenshot", "pdf", "content"} {
+		f.handle("POST /v1/"+route, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("x"))
+		})
+	}
+	ctx := context.Background()
+	sent := func(what string, err error, want string) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+		if got := string(f.last().Body); got != want {
+			t.Errorf("%s sent %s, want %s", what, got, want)
+		}
+	}
+
+	_, err := c.Sessions.Create(ctx, &SessionCreateParams{OS: OSMacOS})
+	sent("create", err, `{"os":"macos"}`)
+	_, err = c.Sessions.Create(ctx, &SessionCreateParams{})
+	sent("create with no OS", err, `{}`)
+
+	preset, err := c.Presets.Publish(ctx, "mac", &SessionCreateParams{OS: OSMacOS})
+	sent("preset", err, `{"config":{"os":"macos"}}`)
+	if preset.Config.OS != OSMacOS {
+		t.Errorf("preset OS = %q", preset.Config.OS)
+	}
+
+	const page = "https://example.com/"
+	_, err = c.Screenshot(ctx, &ScreenshotParams{URL: page, OS: OSMacOS})
+	sent("screenshot", err, `{"url":"https://example.com/","os":"macos"}`)
+	_, err = c.PDF(ctx, &PDFParams{URL: page, OS: OSMacOS})
+	sent("pdf", err, `{"url":"https://example.com/","os":"macos"}`)
+	_, err = c.Content(ctx, &ContentParams{URL: page, OS: OSMacOS})
+	sent("content", err, `{"url":"https://example.com/","os":"macos"}`)
+}
+
+// TestSessionReportsItsOS: a create's answer, a read and a list's row each carry the session's
+// OS, and a session with none recorded still decodes, with OS empty.
+func TestSessionReportsItsOS(t *testing.T) {
+	f, c := newFake(t)
+	var base map[string]any
+	if err := json.Unmarshal(fixture(t, "session.json"), &base); err != nil {
+		t.Fatal(err)
+	}
+	delete(base, "os")
+	with := func(os string) []byte {
+		s := map[string]any{}
+		for k, v := range base {
+			s[k] = v
+		}
+		if os != "" {
+			s["os"] = os
+		}
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	read := "windows"
+	f.handle("POST /v1/sessions", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 201, with("macos"))
+	})
+	f.handle("GET /v1/sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, with(read))
+	})
+	f.handle("GET /v1/sessions", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, []byte(fmt.Sprintf(`{"sessions":[%s],"nextCursor":null}`, with("macos"))))
+	})
+	ctx := context.Background()
+
+	// A create that names no OS reads which one it was given.
+	created, err := c.Sessions.Create(ctx, &SessionCreateParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.OS != OSMacOS {
+		t.Errorf("create's answer: OS = %q, want %q", created.OS, OSMacOS)
+	}
+	got, err := c.Sessions.Get(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.OS != OSWindows {
+		t.Errorf("read: OS = %q, want %q", got.OS, OSWindows)
+	}
+	page, err := c.Sessions.ListPage(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 1 || page.Items[0].OS != OSMacOS {
+		t.Errorf("list row: %+v", page.Items)
+	}
+
+	read = ""
+	bare, err := c.Sessions.Get(ctx, created.ID)
+	if err != nil {
+		t.Fatalf("a session with no OS recorded: %v", err)
+	}
+	if bare.ID != created.ID || bare.OS != "" {
+		t.Errorf("a session with no OS recorded: ID = %q, OS = %q", bare.ID, bare.OS)
+	}
+}
+
 func TestCreateSendsTheAPIsForm(t *testing.T) {
 	f, c := newFake(t)
 	f.handle("POST /v1/sessions", func(w http.ResponseWriter, r *http.Request) {
